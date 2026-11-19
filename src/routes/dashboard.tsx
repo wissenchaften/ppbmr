@@ -15,6 +15,7 @@ import {
   FileText,
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Edit3,
   Trash2,
   Info,
@@ -24,6 +25,12 @@ import {
   Eye,
   MessageCircle,
   Loader2,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Copy,
+  ShieldCheck,
+  Megaphone,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -270,7 +277,19 @@ function Dashboard() {
   );
 }
 
-const AREAS = ["Kota Malang", "Kabupaten Malang", "Kota Batu"] as const;
+const AREAS = [
+  "Kota Malang",
+  "Kabupaten Malang",
+  "Kota Batu",
+  "Mojokerto",
+  "Lamongan",
+  "Jombang",
+  "Blitar",
+  "Pasuruan",
+  "Sidoarjo",
+  "Tuban",
+  "Jawa Timur Lainnya",
+] as const;
 
 const POPULAR_SERVICES = [
   "Ganti Oli & Filter",
@@ -380,6 +399,109 @@ function normalizeWebsite(val: string): string {
   return `https://${t}`;
 }
 
+const PROMO_PRESETS = [
+  {
+    id: "ganti-oli",
+    name: "Ganti Oli + Filter",
+    title: "Diskon 20% Paket Servis Ganti Oli + Filter Gratis!",
+    text: "Berlaku untuk semua tipe mobil bensin dan diesel. Sudah termasuk gratis general checkup 15 titik vital kendaraan.",
+  },
+  {
+    id: "tune-up",
+    name: "Tune Up Hemat",
+    title: "Paket Tune Up Komprehensif & Uji Emisi Hemat",
+    text: "Pembersihan throttle body, injektor, ruang bakar, dan busi. Tarikan mesin kembali responsif dan konsumsi BBM lebih irit.",
+  },
+  {
+    id: "servis-ac",
+    name: "Servis AC Dingin",
+    title: "Promo Spesial AC Dingin: Cuci Evaporator + Cek Freon",
+    text: "Kabin lebih sejuk, segar, dan bebas bau! Diskon 25% pengerjaan pembersihan blower evaporator dan pengisian freon.",
+  },
+  {
+    id: "kaki-kaki",
+    name: "Cek Rem & Kaki-Kaki",
+    title: "Gratis Pengecekan 25 Titik Kaki-Kaki & Sistem Rem",
+    text: "Pastikan berkendara aman tanpa bunyi gluduk-gluduk. Bebas biaya inspeksi jika pengerjaan servis dilakukan di bengkel kami.",
+  },
+  {
+    id: "liburan",
+    name: "Paket Liburan / Mudik",
+    title: "Paket Servis Siap Liburan & Mudik Aman Keluarga",
+    text: "Pengecekan total: rem, radiator pendingin, aki, pelumas oli mesin & gardan, serta kondisi ban sebelum perjalanan jauh.",
+  },
+];
+
+const PROMO_VALIDITY_CHIPS = [
+  "Berlaku s/d akhir bulan ini",
+  "Khusus booking hari kerja (Senin–Kamis)",
+  "Hanya untuk 10 pelanggan pertama / hari",
+  "Berlaku selama kuota promo tersedia",
+];
+
+const STORY_TEMPLATES = [
+  {
+    id: "sejarah-dedikasi",
+    badge: "Sejarah & Nilai",
+    title: "Sejarah & Dedikasi Layanan Bengkel",
+    desc: "Cocok untuk menceritakan asal-usul bengkel, integritas pengerjaan, dan kejujuran estimasi biaya.",
+    content: `## Sejarah & Perjalanan Kami
+Berdiri sejak tahun [Tahun Berdiri], bengkel kami berawal dari komitmen sederhana: menghadirkan pelayanan servis mobil yang jujur, transparan, dan dapat diandalkan oleh masyarakat di wilayah [Nama Wilayah/Kota].
+
+## Visi & Standar Pelayanan
+Bagi kami, setiap kendaraan pelanggan diperlakukan selayaknya mobil keluarga sendiri. Kami selalu mengedepankan:
+- **Transparansi Biaya:** Estimasi biaya dan persetujuan pelanggan selalu dilakukan sebelum pengerjaan dimulai.
+- **Kualitas Suku Cadang:** Pilihan sparepart original atau aftermarket berkualitas terbaik dengan garansi pasang.
+- **Teknisi Berpengalaman:** Ditangani oleh mekanik profesional berdedikasi tinggi yang memahami standar keselamatan berkendara.
+
+Kami bangga menjadi bagian dari paguyuban PPBMR untuk menjunjung tinggi kode etik dan standar mutu perbengkelan mobil.`,
+  },
+  {
+    id: "spesialisasi-teknisi",
+    badge: "Keahlian & Mesin",
+    title: "Keahlian Teknisi & Spesialisasi Kendaraan",
+    desc: "Sorot alat scanner OBD-II modern, keahlian kelistrikan/injeksi, overhoul, dan merk mobil yang ditangani.",
+    content: `## Spesialisasi & Kapabilitas Teknis
+Bengkel kami diperkuat oleh tim mekanik berpengalaman yang menguasai berbagai sistem kendaraan modern:
+- **Sistem Injeksi & Kelistrikan:** Diagnostik scanner OBD-II canggih, reset ECU, kalibrasi sensor, dan penanganan kelistrikan bodi.
+- **Mesin & Transmisi:** Perawatan berkala, tune up komprehensif, overhoul mesin bensin & diesel, serta servis transmisi matic/manual.
+- **Kaki-Kaki & Sistem Rem:** Pengecekan suspensi, bushing arm, rack steer, dan perawatan sistem rem ABS.
+- **AC & Sistem Pendingin Mobil:** Flushing oli kompresor otomatis, kuras freon komputerisasi, dan pembersihan evaporator tanpa bongkar dashboard.
+
+## Merk & Tipe Mobil yang Kami Layani
+Kami melayani perawatan berkala untuk kendaraan pabrikan Jepang, Korea, Eropa, maupun Amerika, mulai dari transmisi manual hingga matic CVT/AT modern.`,
+  },
+  {
+    id: "fasilitas-garansi",
+    badge: "Fasilitas & Garansi",
+    title: "Fasilitas Bengkel & Garansi Pengerjaan",
+    desc: "Tampilkan kenyamanan ruang tunggu AC, transparansi kerja pit, dan kepastian garansi servis.",
+    content: `## Fasilitas Ruang Tunggu & Area Kerja
+Kenyamanan Anda selama proses perbaikan mobil adalah prioritas kami. Nikmati berbagai fasilitas yang tersedia:
+- **Ruang Tunggu Ber-AC:** Tempat duduk nyaman, akses Wi-Fi kencang, charging station, serta sajian kopi dan teh gratis.
+- **Transparansi Area Pit:** Kaca pandang transparan ke area pengerjaan servis sehingga Anda dapat melihat langsung proses kerja teknisi.
+- **Peralatan Modern & Terkalibrasi:** Hydraulic car lift resmi, computerized wheel balancer, dan battery tester digital untuk akurasi pengecekan.
+
+## Jaminan Garansi Layanan Servis
+Setiap pekerjaan servis berkala dan penggantian suku cadang di bengkel kami dilindungi oleh garansi pengerjaan. Jika timbul keluhan setelah servis, silakan kembali dan tim kami siap melakukan pengecekan ulang tanpa biaya tambahan.`,
+  },
+];
+
+const WRITING_TIPS = [
+  {
+    title: "1. Ceritakan Pengalaman & Kejujuran",
+    desc: "Pelanggan memilih bengkel karena rasa percaya. Ceritakan berapa lama bengkel berdiri dan komitmen kejujuran dalam estimasi biaya.",
+  },
+  {
+    title: "2. Jelaskan Alat Diagnostik Modern",
+    desc: "Sebutkan jika bengkel memiliki car lift, scanner ECU OBD-II, atau mesin kuras oli matic agar calon pelanggan merasa mobilnya ditangani dengan tepat.",
+  },
+  {
+    title: "3. Tampilkan Jaminan & Kenyamanan",
+    desc: "Sebutkan garansi servis yang diberikan dan fasilitas ruang tunggu AC / Wi-Fi agar pelanggan merasa tenang saat menunggu mobil dikerjakan.",
+  },
+];
+
 function ProfileForm({ w, uid }: { w: Tables<"workshops">; uid: string }) {
   const qc = useQueryClient();
   const empty = {
@@ -408,6 +530,16 @@ function ProfileForm({ w, uid }: { w: Tables<"workshops">; uid: string }) {
   const [f, setF] = useState(empty);
   const [isPromoActive, setIsPromoActive] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showWritingTips, setShowWritingTips] = useState(false);
+  const [pendingTemplate, setPendingTemplate] = useState<{
+    id: string;
+    badge: string;
+    title: string;
+    desc: string;
+    content: string;
+  } | null>(null);
+  const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
+  const [copiedWaMessage, setCopiedWaMessage] = useState(false);
 
   useEffect(() => {
     setF({
@@ -621,6 +753,63 @@ function ProfileForm({ w, uid }: { w: Tables<"workshops">; uid: string }) {
     toast.success("Profil bengkel berhasil diperbarui!");
     qc.invalidateQueries();
   }
+
+  const handleApplyPromoPreset = (preset: (typeof PROMO_PRESETS)[number]) => {
+    setF((prev) => ({
+      ...prev,
+      promo_title: preset.title,
+      promo_text: preset.text,
+    }));
+    toast.success(`Preset promo "${preset.name}" berhasil diterapkan!`);
+  };
+
+  const handleAddValidity = (chipText: string) => {
+    const current = f.promo_text.trim();
+    if (current.includes(chipText)) {
+      toast.info("Ketentuan ini sudah tercantum di dalam detail promo.");
+      return;
+    }
+    const nextText = current ? `${current}\n• Ketentuan: ${chipText}` : `• Ketentuan: ${chipText}`;
+    setF({ ...f, promo_text: nextText });
+    toast.success("Masa berlaku ditambahkan ke detail promo.");
+  };
+
+  const handleSelectTemplate = (tpl: (typeof STORY_TEMPLATES)[number]) => {
+    if (f.profile_article.trim()) {
+      setPendingTemplate(tpl);
+      setIsTemplateDialogOpen(true);
+    } else {
+      setF((prev) => ({ ...prev, profile_article: tpl.content }));
+      toast.success(`Template "${tpl.title}" berhasil diterapkan!`);
+    }
+  };
+
+  const handleApplyPendingTemplate = (mode: "replace" | "append") => {
+    if (!pendingTemplate) return;
+    if (mode === "replace") {
+      setF((prev) => ({ ...prev, profile_article: pendingTemplate.content }));
+      toast.success("Template draf berhasil menggantikan isi tulisan sebelumnya.");
+    } else {
+      setF((prev) => ({
+        ...prev,
+        profile_article: prev.profile_article
+          ? `${prev.profile_article}\n\n${pendingTemplate.content}`
+          : pendingTemplate.content,
+      }));
+      toast.success("Template draf berhasil disisipkan di bawah tulisan saat ini.");
+    }
+    setIsTemplateDialogOpen(false);
+    setPendingTemplate(null);
+  };
+
+  const simulatedWaText = `Halo ${f.name.trim() || w.name}, saya tertarik dengan promo "${f.promo_title.trim() || "Promo Spesial Hari Ini"}" yang ada di website PPBMR. Apakah kuotanya masih tersedia untuk booking servis?`;
+
+  const handleCopyWaSimulation = () => {
+    navigator.clipboard.writeText(simulatedWaText);
+    setCopiedWaMessage(true);
+    toast.success("Pesan simulasi WhatsApp berhasil disalin!");
+    setTimeout(() => setCopiedWaMessage(false), 2000);
+  };
 
   const rawWaNumber = getPhoneDisplay(f.whatsapp);
   const waTestLink = cleanPhoneToWhatsapp(f.whatsapp);
@@ -1061,107 +1250,397 @@ function ProfileForm({ w, uid }: { w: Tables<"workshops">; uid: string }) {
         </div>
       </section>
 
-      {/* Kartu 4: Promo Hari Ini & Cerita Bengkel */}
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-5">
-        <div className="flex items-center gap-2 border-b pb-3">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
-            <FileText className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-foreground">Promo Hari Ini & Cerita Bengkel</h2>
-            <p className="text-xs text-muted-foreground">
-              Sorotan penawaran khusus dan artikel narasi profil bengkel Anda.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          {/* Promo Toggle Switch */}
-          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-4">
-            <div className="space-y-0.5">
-              <span className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                <Tag className="h-4 w-4 text-signal" /> Program Promo Spesial Hari Ini
-              </span>
+      {/* Kartu 4: Program Promo Spesial Hari Ini */}
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-xl bg-signal/15 p-2.5 text-signal">
+              <Megaphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-foreground">Program Promo Spesial Hari Ini</h2>
               <p className="text-xs text-muted-foreground">
-                Aktifkan jika bengkel sedang mengadakan diskon atau penawaran servis khusus.
+                Sorotan penawaran terbatas atau diskon servis yang langsung ditampilkan di banner
+                teratas halaman profil publik.
               </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto bg-muted/40 px-3 py-1.5 rounded-xl border border-border">
+            <span className="text-xs font-bold text-foreground">
+              {isPromoActive ? "Status: Aktif" : "Status: Nonaktif"}
+            </span>
             <Switch
               checked={isPromoActive}
               onCheckedChange={setIsPromoActive}
               aria-label="Aktifkan Promo"
             />
           </div>
+        </div>
 
-          {/* Promo Form & Live Preview Banner */}
-          {isPromoActive && (
-            <div className="space-y-4 rounded-xl border border-signal/30 bg-signal/5 p-4 animate-in fade-in-50 duration-200">
-              <div>
-                <Label className="mb-1.5 block font-bold text-xs">Judul Promo Spesial</Label>
-                <Input
-                  placeholder="Contoh: Diskon 20% Tune Up & Cek Rem Gratis!"
-                  value={f.promo_title}
-                  onChange={(e) => setF({ ...f, promo_title: e.target.value })}
-                  className="text-xs bg-background"
-                />
+        <div className="space-y-6">
+          {!isPromoActive ? (
+            <div className="rounded-xl border border-dashed border-border bg-muted/15 p-6 text-center space-y-2">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Tag className="h-5 w-5" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">Promo Saat Ini Sedang Nonaktif</h3>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Aktifkan tombol switch di atas untuk memasang diskon servis, promo berkala, atau
+                penawaran menarik lainnya bagi calon pelanggan Anda.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPromoActive(true)}
+                className="text-xs font-bold gap-1.5 mt-2"
+              >
+                <Tag className="h-3.5 w-3.5 text-signal" /> Aktifkan Promo Sekarang
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-5 animate-in fade-in-50 duration-200">
+              {/* Promo Quick Presets */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="font-bold text-xs flex items-center gap-1.5 text-foreground">
+                    <Sparkles className="h-3.5 w-3.5 text-signal" /> Pilihan Template Promo Cepat
+                    (1-Klik Isi)
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">
+                    Klik salah satu untuk mengisi draf promo otomatis
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PROMO_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleApplyPromoPreset(preset)}
+                      className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground transition-all hover:border-signal hover:bg-signal/5 hover:text-signal shadow-2xs"
+                    >
+                      ⚡ {preset.name}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div>
-                <Label className="mb-1.5 block font-bold text-xs">
-                  Detail Isi Promo (Syarat & Ketentuan)
-                </Label>
-                <Textarea
-                  rows={2}
-                  placeholder="Rincian ketentuan promo, periode berlaku, atau syarat mobil..."
-                  value={f.promo_text}
-                  onChange={(e) => setF({ ...f, promo_text: e.target.value })}
-                  className="text-xs bg-background"
-                />
+              {/* Form Input Promo */}
+              <div className="grid gap-4 sm:grid-cols-1">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <Label className="block font-bold text-xs">Judul Promo Spesial</Label>
+                    <span className="text-[11px] text-muted-foreground">
+                      {f.promo_title.length}/60 karakter ideal
+                    </span>
+                  </div>
+                  <Input
+                    placeholder="Contoh: Diskon 20% Paket Ganti Oli + Filter Gratis!"
+                    value={f.promo_title}
+                    onChange={(e) => setF({ ...f, promo_title: e.target.value })}
+                    className="text-xs bg-background font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <Label className="block font-bold text-xs">
+                      Detail Isi Promo (Syarat, Ketentuan & Masa Berlaku)
+                    </Label>
+                    <span className="text-[11px] text-muted-foreground">
+                      {f.promo_text.length} karakter
+                    </span>
+                  </div>
+                  <Textarea
+                    rows={3}
+                    placeholder="Rincian ketentuan promo, jenis mobil yang berlaku, atau garansi pengerjaan..."
+                    value={f.promo_text}
+                    onChange={(e) => setF({ ...f, promo_text: e.target.value })}
+                    className="text-xs bg-background leading-relaxed"
+                  />
+
+                  {/* Quick Helper Chips Masa Berlaku */}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> Tambah Batas Waktu:
+                    </span>
+                    {PROMO_VALIDITY_CHIPS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => handleAddValidity(chip)}
+                        className="rounded-md border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      >
+                        + {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              {/* Live Preview Card */}
-              <div className="rounded-xl bg-signal p-4 text-signal-foreground shadow-card space-y-1.5">
-                <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider">
-                  <Tag className="h-3 w-3" /> Pratinjau Tampilan Promo di Halaman Publik
-                </span>
-                <h3 className="text-lg font-black">{f.promo_title || "Judul Promo Spesial"}</h3>
-                <p className="text-xs opacity-95">
-                  {f.promo_text || "Detail syarat dan ketentuan penawaran promo..."}
+              {/* Live Preview Spotlight Banner 1:1 Persis Halaman Publik */}
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-foreground font-bold">
+                    <Eye className="h-3.5 w-3.5 text-signal" /> Pratinjau Tampilan Spotlight Promo
+                    di Halaman Publik
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Tampilan Real-Time
+                  </span>
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-signal/40 bg-gradient-to-r from-signal/15 via-signal/10 to-card p-5 sm:p-6 shadow-card">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="space-y-2 min-w-0 flex-1">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-signal px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-signal-foreground shadow-2xs">
+                        <Tag className="h-3 w-3" /> Promo Spesial Hari Ini
+                      </div>
+                      <h3 className="font-display text-xl font-black text-foreground sm:text-2xl break-words">
+                        {f.promo_title.trim() || "Judul Promo Spesial Bengkel Anda"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                        {f.promo_text.trim() ||
+                          "Detail syarat dan ketentuan penawaran promo akan tampil secara rapi di sini..."}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 self-start sm:self-center">
+                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-signal px-4 py-2 text-xs font-bold text-signal-foreground shadow-md opacity-90 cursor-default select-none">
+                        <MessageCircle className="h-4 w-4" /> Klaim Promo via WhatsApp
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Simulasi Pesan Masuk WhatsApp */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    Simulasi Pesan yang Akan Diterima di WhatsApp Anda
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyWaSimulation}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    title="Salin contoh teks pesan"
+                  >
+                    {copiedWaMessage ? (
+                      <>
+                        <Check className="h-3 w-3" /> Tersalin!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" /> Salin Pesan
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="rounded-lg border border-emerald-500/20 bg-background p-3 text-xs text-foreground/90 font-mono leading-relaxed shadow-2xs">
+                  "{simulatedWaText}"
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Saat pengunjung mengklik tombol <em>Klaim Promo via WhatsApp</em> di halaman
+                  publik bengkel, sistem akan otomatis membuka WhatsApp dengan draf pesan di atas.
                 </p>
               </div>
             </div>
           )}
-
-          {/* Story & History Article */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label className="font-bold">Artikel Profil Bengkel (Cerita & Sejarah)</Label>
-              <span className="text-[11px] text-muted-foreground">
-                {f.profile_article.length} karakter ·{" "}
-                {f.profile_article.trim() ? f.profile_article.trim().split(/\s+/).length : 0} kata
-              </span>
-            </div>
-            <Textarea
-              rows={5}
-              placeholder="Ceritakan sejarah berdirinya bengkel, pengalaman para teknisi, spesialisasi mobil, dan komitmen layanan untuk pelanggan..."
-              value={f.profile_article}
-              onChange={(e) => setF({ ...f, profile_article: e.target.value })}
-              className="text-xs leading-relaxed"
-            />
-          </div>
-
-          <div>
-            <Label className="mb-1.5 block font-bold">Profil Organisasi PPBMR</Label>
-            <Textarea
-              rows={2}
-              placeholder="Catatan keanggotaan PPBMR (misal: Anggota Wilayah Barat, sertifikasi mekanik)..."
-              value={f.organization_profile}
-              onChange={(e) => setF({ ...f, organization_profile: e.target.value })}
-              className="text-xs"
-            />
-          </div>
         </div>
       </section>
+
+      {/* Kartu 5: Cerita & Narasi Profil Bengkel */}
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-foreground">Cerita & Narasi Profil Bengkel</h2>
+              <p className="text-xs text-muted-foreground">
+                Bangun kepercayaan calon pelanggan dengan cerita sejarah, spesialisasi keahlian
+                mekanik, dan fasilitas bengkel.
+              </p>
+            </div>
+          </div>
+
+          {/* Tombol Buka/Tutup Tips Menulis */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowWritingTips(!showWritingTips)}
+            className="gap-1.5 text-xs font-bold h-8 self-start sm:self-auto border-signal/40 text-foreground hover:bg-signal/5"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-signal" />
+            {showWritingTips ? "Tutup Panduan Menulis" : "Lihat Panduan Menulis"}
+            {showWritingTips ? (
+              <ChevronUp className="h-3.5 w-3.5 ml-0.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 ml-0.5" />
+            )}
+          </Button>
+        </div>
+
+        {/* Collapsible Writing Tips Card */}
+        {showWritingTips && (
+          <div className="rounded-xl border border-signal/25 bg-signal/5 p-4 space-y-3 animate-in fade-in-50 duration-200">
+            <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
+              <Sparkles className="h-4 w-4 text-signal" /> Tips Menulis Cerita Profil yang Memikat
+              Pelanggan
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {WRITING_TIPS.map((tip, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-border/70 bg-card p-3 space-y-1 shadow-2xs"
+                >
+                  <h4 className="text-xs font-bold text-primary">{tip.title}</h4>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">{tip.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Template Bantuan Penulisan 1-Klik */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label className="font-bold text-xs flex items-center gap-1.5 text-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-signal" /> Template Bantuan Penulisan (1-Klik
+              Isi Draf)
+            </Label>
+            <span className="text-[11px] text-muted-foreground">
+              Pilih template terstruktur untuk memulai tulisan tanpa bingung
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {STORY_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleSelectTemplate(tpl)}
+                className="group flex flex-col justify-between text-left rounded-xl border border-border bg-card p-4 transition-all hover:border-primary hover:shadow-card hover:bg-muted/10 focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <div className="space-y-2">
+                  <span className="inline-block rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase text-primary tracking-wider">
+                    {tpl.badge}
+                  </span>
+                  <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
+                    {tpl.title}
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
+                    {tpl.desc}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-primary">
+                  <span>Gunakan Draf Ini</span>
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Markdown Editor Cerita Bengkel */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="font-bold text-sm text-foreground flex items-center gap-1.5">
+              <FileText className="h-4 w-4 text-primary" /> Artikel Profil & Cerita Bengkel
+            </Label>
+            <span className="text-[11px] text-muted-foreground font-mono">
+              {f.profile_article.length} karakter ·{" "}
+              {f.profile_article.trim() ? f.profile_article.trim().split(/\s+/).length : 0} kata
+            </span>
+          </div>
+
+          <MarkdownEditor
+            value={f.profile_article}
+            onChange={(val) => setF({ ...f, profile_article: val })}
+            placeholder="Ceritakan sejarah berdirinya bengkel, pengalaman para teknisi, spesialisasi mobil, dan komitmen layanan untuk pelanggan..."
+            rows={10}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Mendukung pemformatan Markdown lengkap: judul bab, daftar poin, kutipan, dan video
+            YouTube. Gunakan tab <strong>Pratinjau</strong> di atas untuk melihat tampilan publik
+            secara instan.
+          </p>
+        </div>
+
+        {/* Profil Organisasi PPBMR */}
+        <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="font-bold text-xs text-foreground flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-primary" /> Profil Keanggotaan & Sertifikasi
+              PPBMR
+            </Label>
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+              Standar Paguyuban
+            </span>
+          </div>
+          <Textarea
+            rows={2}
+            placeholder="Catatan keanggotaan PPBMR (misal: Anggota Wilayah Malang Barat, mekanik bersertifikasi uji emisi)..."
+            value={f.organization_profile}
+            onChange={(e) => setF({ ...f, organization_profile: e.target.value })}
+            className="text-xs bg-background"
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Informasi keanggotaan resmi PPBMR akan ditampilkan sebagai bukti kredibilitas bengkel
+            Anda bagi pelanggan paguyuban.
+          </p>
+        </div>
+      </section>
+
+      {/* AlertDialog Konfirmasi Penerapan Template Cerita */}
+      <AlertDialog open={isTemplateDialogOpen} onOpenChange={setIsTemplateDialogOpen}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-foreground font-black text-base">
+              <Sparkles className="h-5 w-5 text-signal" />
+              Terapkan Template Tulisan?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Editor cerita bengkel saat ini sudah terisi teks. Apakah Anda ingin mengganti seluruh
+              teks draf lama dengan template <strong>"{pendingTemplate?.title}"</strong>, atau
+              menyisipkannya di bawah teks yang ada?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2 pt-2">
+            <AlertDialogCancel
+              onClick={() => {
+                setIsTemplateDialogOpen(false);
+                setPendingTemplate(null);
+              }}
+              className="text-xs"
+            >
+              Batal
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleApplyPendingTemplate("append")}
+              className="text-xs font-bold border-primary/40 text-primary hover:bg-primary/5"
+            >
+              Sisipkan di Bawah
+            </Button>
+            <Button
+              type="button"
+              variant="signal"
+              onClick={() => handleApplyPendingTemplate("replace")}
+              className="text-xs font-bold"
+            >
+              Ganti Seluruh Teks
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Sticky Bottom Action Bar */}
       <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3.5 shadow-card backdrop-blur-md">

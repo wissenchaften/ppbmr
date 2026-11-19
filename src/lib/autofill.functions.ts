@@ -34,7 +34,7 @@ function findLinks(html: string) {
  */
 export const resolveMapsLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ mapsUrl: z.string().url().max(2000) }).parse(d))
+  .validator((d) => z.object({ mapsUrl: z.string().url().max(2000) }).parse(d))
   .handler(async ({ data }) => {
     let resolvedUrl = data.mapsUrl;
     let mapsHtml = "";
@@ -90,7 +90,7 @@ export const resolveMapsLink = createServerFn({ method: "POST" })
 
 export const autofillFromMaps = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({ mapsUrl: z.string().url().max(2000), website: z.string().max(500).optional() })
       .parse(d),

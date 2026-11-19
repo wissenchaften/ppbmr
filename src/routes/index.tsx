@@ -63,7 +63,20 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const AREAS = ["Semua", "Kota Malang", "Kabupaten Malang", "Kota Batu"] as const;
+const AREAS = [
+  "Semua",
+  "Kota Malang",
+  "Kabupaten Malang",
+  "Kota Batu",
+  "Mojokerto",
+  "Lamongan",
+  "Jombang",
+  "Blitar",
+  "Pasuruan",
+  "Sidoarjo",
+  "Tuban",
+  "Jawa Timur Lainnya",
+] as const;
 
 const POPULAR_SERVICES = [
   "Semua Layanan",
@@ -170,6 +183,75 @@ function Index() {
   const dragScrollLeftRef = useRef(0);
   const hasDraggedRef = useRef(false);
 
+  // Horizontal Scroll & Drag-to-Scroll State for Areas (Desktop & Mobile)
+  const areaScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollAreaLeft, setCanScrollAreaLeft] = useState(false);
+  const [canScrollAreaRight, setCanScrollAreaRight] = useState(false);
+
+  const isAreaMouseDownRef = useRef(false);
+  const dragAreaStartXRef = useRef(0);
+  const dragAreaScrollLeftRef = useRef(0);
+  const hasAreaDraggedRef = useRef(false);
+
+  const checkAreaScrollability = useCallback(() => {
+    const el = areaScrollRef.current;
+    if (!el) return;
+    setCanScrollAreaLeft(el.scrollLeft > 4);
+    setCanScrollAreaRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    checkAreaScrollability();
+    const el = areaScrollRef.current;
+    if (!el) return;
+
+    const onScroll = () => checkAreaScrollability();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [checkAreaScrollability]);
+
+  const scrollAreas = (dir: "left" | "right") => {
+    const el = areaScrollRef.current;
+    if (!el) return;
+    const offset = dir === "left" ? -240 : 240;
+    el.scrollBy({ left: offset, behavior: "smooth" });
+  };
+
+  const handleAreaMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = areaScrollRef.current;
+    if (!el) return;
+    isAreaMouseDownRef.current = true;
+    hasAreaDraggedRef.current = false;
+    dragAreaStartXRef.current = e.pageX - el.offsetLeft;
+    dragAreaScrollLeftRef.current = el.scrollLeft;
+  };
+
+  const handleAreaMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAreaMouseDownRef.current) return;
+    const el = areaScrollRef.current;
+    if (!el) return;
+    const x = e.pageX - el.offsetLeft;
+    const walk = x - dragAreaStartXRef.current;
+    if (Math.abs(walk) > 4) {
+      hasAreaDraggedRef.current = true;
+      el.scrollLeft = dragAreaScrollLeftRef.current - walk;
+    }
+  };
+
+  const handleAreaMouseUpOrLeave = () => {
+    isAreaMouseDownRef.current = false;
+  };
+
+  const handleAreaClick = (targetArea: string) => {
+    if (hasAreaDraggedRef.current) return;
+    setArea(targetArea);
+    setSortByDistance(false);
+  };
+
   const checkScrollability = useCallback(() => {
     const el = servicesScrollRef.current;
     if (!el) return;
@@ -232,12 +314,12 @@ function Index() {
   const areaCounts = useMemo(() => {
     const counts: Record<string, number> = {
       Semua: workshops.length,
-      "Kota Malang": 0,
-      "Kabupaten Malang": 0,
-      "Kota Batu": 0,
     };
+    for (const a of AREAS) {
+      if (a !== "Semua") counts[a] = 0;
+    }
     for (const w of workshops) {
-      if (w.area && counts[w.area] !== undefined) {
+      if (w.area) {
         counts[w.area] = (counts[w.area] ?? 0) + 1;
       }
     }
@@ -313,8 +395,58 @@ function Index() {
     return withDistance;
   }, [workshops, area, promoOnly, selectedService, parsedSearch, sortByDistance, userCoords]);
 
-  // Bengkel Terpilih untuk Peta
-  const selected = filtered.find((w) => w.id === selectedId) ?? filtered[0];
+  // Pagination State (10 data per halaman)
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+  const directorySectionRef = useRef<HTMLDivElement>(null);
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE) || 1;
+
+  // Reset ke halaman 1 saat filter pencarian, wilayah, atau layanan berubah
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [q, area, selectedService, promoOnly, sortByDistance]);
+
+  const paginatedWorkshops = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, currentPage]);
+
+  // Bengkel Terpilih untuk Peta (fokus ke bengkel aktif atau bengkel pertama di halaman aktif)
+  const selected =
+    paginatedWorkshops.find((w) => w.id === selectedId) ?? paginatedWorkshops[0] ?? filtered[0];
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | "ellipsis")[] = [];
+    pages.push(1);
+    if (currentPage > 3) {
+      pages.push("ellipsis");
+    }
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    for (let p = start; p <= end; p++) {
+      pages.push(p);
+    }
+    if (currentPage < totalPages - 2) {
+      pages.push("ellipsis");
+    }
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, currentPage]);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
+    setCurrentPage(newPage);
+    const start = (newPage - 1) * PAGE_SIZE;
+    const firstWorkshopOnPage = filtered[start];
+    if (firstWorkshopOnPage) {
+      setSelectedId(firstWorkshopOnPage.id);
+    }
+    directorySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const hasActiveFilters =
     q.trim() !== "" ||
@@ -463,68 +595,121 @@ function Index() {
       {/* =========================================================================
           2. FILTER SECTION & DIREKTORI BENGKEL
       ========================================================================== */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-8">
-        {/* Bar Filter Wilayah */}
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-2">
+      <section ref={directorySectionRef} className="mx-auto w-full max-w-6xl px-4 py-8">
+        {/* Bar Filter Wilayah Ramping (Horizontal Drag-to-Scroll + Panah Navigasi) */}
+        <div className="space-y-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-1.5 shrink-0">
               <MapPin className="h-4 w-4 text-signal" />
-              <span className="text-sm font-bold text-foreground">Wilayah Operasional:</span>
+              <span className="text-xs sm:text-sm font-bold text-foreground">Wilayah:</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant={sortByDistance ? "default" : "outline"}
-                onClick={() => {
-                  if (sortByDistance) {
-                    setSortByDistance(false);
-                  } else {
-                    requestUserLocation(true);
-                  }
-                }}
-                disabled={isLocating}
-                className={`h-9 rounded-xl font-medium transition-all ${
-                  sortByDistance
-                    ? "bg-signal text-signal-foreground border-signal shadow-sm hover:bg-signal/90"
-                    : "border-signal/40 bg-signal/10 text-signal hover:bg-signal/20"
-                }`}
-              >
-                {isLocating ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <LocateFixed className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                Terdekat dari Saya
-              </Button>
+            <div className="relative flex min-w-0 flex-1 items-center">
+              {/* Tombol Geser Kiri (Desktop) */}
+              {canScrollAreaLeft && (
+                <button
+                  type="button"
+                  onClick={() => scrollAreas("left")}
+                  aria-label="Geser pilihan wilayah ke kiri"
+                  className="hidden sm:flex absolute -left-2 z-10 h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md hover:bg-muted hover:text-primary transition-all"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              )}
 
-              {AREAS.map((a) => {
-                const count = areaCounts[a] ?? 0;
-                const isActive = !sortByDistance && area === a;
-                return (
-                  <Button
-                    key={a}
-                    size="sm"
-                    variant={isActive ? "default" : "outline"}
-                    onClick={() => {
-                      setArea(a);
-                      setSortByDistance(false);
-                    }}
-                    className="h-9 rounded-xl font-medium"
+              {/* Kontainer Wilayah yang Dapat Digeser (Drag & Scroll) */}
+              <div
+                ref={areaScrollRef}
+                onMouseDown={handleAreaMouseDown}
+                onMouseMove={handleAreaMouseMove}
+                onMouseUp={handleAreaMouseUpOrLeave}
+                onMouseLeave={handleAreaMouseUpOrLeave}
+                className="flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:pb-0 scrollbar-none cursor-grab active:cursor-grabbing select-none"
+              >
+                {/* 1. Tombol 'Semua' */}
+                <Button
+                  size="sm"
+                  variant={!sortByDistance && area === "Semua" ? "default" : "outline"}
+                  onClick={() => handleAreaClick("Semua")}
+                  className="h-8.5 rounded-xl font-medium shrink-0 text-xs px-3"
+                >
+                  Semua Wilayah
+                  <span
+                    className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      !sortByDistance && area === "Semua"
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    }`}
                   >
-                    {a}
-                    <span
-                      className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
-                        isActive
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
-                      }`}
+                    {areaCounts["Semua"] ?? workshops.length}
+                  </span>
+                </Button>
+
+                {/* 2. Tombol 'Terdekat dari Saya' */}
+                <Button
+                  size="sm"
+                  variant={sortByDistance ? "default" : "outline"}
+                  onClick={() => {
+                    if (hasAreaDraggedRef.current) return;
+                    if (sortByDistance) {
+                      setSortByDistance(false);
+                    } else {
+                      requestUserLocation(true);
+                    }
+                  }}
+                  disabled={isLocating}
+                  className={`h-8.5 rounded-xl font-medium shrink-0 text-xs px-3 transition-all ${
+                    sortByDistance
+                      ? "bg-signal text-signal-foreground border-signal shadow-xs hover:bg-signal/90"
+                      : "border-signal/40 bg-signal/10 text-signal hover:bg-signal/20"
+                  }`}
+                >
+                  {isLocating ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <LocateFixed className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Terdekat dari Saya
+                </Button>
+
+                {/* 3. Tombol Kota-Kota Anggota PPBMR */}
+                {AREAS.filter((a) => a !== "Semua").map((a) => {
+                  const count = areaCounts[a] ?? 0;
+                  const isActive = !sortByDistance && area === a;
+                  return (
+                    <Button
+                      key={a}
+                      size="sm"
+                      variant={isActive ? "default" : "outline"}
+                      onClick={() => handleAreaClick(a)}
+                      className="h-8.5 rounded-xl font-medium shrink-0 text-xs px-3"
                     >
-                      {count}
-                    </span>
-                  </Button>
-                );
-              })}
+                      {a}
+                      <span
+                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </Button>
+                  );
+                })}
+              </div>
+
+              {/* Tombol Geser Kanan (Desktop) */}
+              {canScrollAreaRight && (
+                <button
+                  type="button"
+                  onClick={() => scrollAreas("right")}
+                  aria-label="Geser pilihan wilayah ke kanan"
+                  className="hidden sm:flex absolute -right-2 z-10 h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md hover:bg-muted hover:text-primary transition-all"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -720,7 +905,7 @@ function Index() {
             )}
 
             <ul className="space-y-4">
-              {filtered.map((w) => {
+              {paginatedWorkshops.map((w) => {
                 const isCardSelected = selected?.id === w.id;
                 const waUrl = buildWhatsAppUrl(w.whatsapp || w.phone, w.name);
                 const hasPromo = Boolean(w.promo_title && w.promo_title.trim());
@@ -866,6 +1051,89 @@ function Index() {
                 );
               })}
             </ul>
+
+            {/* Bilah Navigasi Pagination (10 data per halaman) */}
+            {filtered.length > PAGE_SIZE && (
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-2xs">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Menampilkan{" "}
+                  <span className="font-bold text-foreground">
+                    {(currentPage - 1) * PAGE_SIZE + 1}
+                  </span>
+                  –
+                  <span className="font-bold text-foreground">
+                    {Math.min(currentPage * PAGE_SIZE, filtered.length)}
+                  </span>{" "}
+                  dari <span className="font-bold text-foreground">{filtered.length}</span> bengkel
+                </p>
+
+                <nav
+                  role="navigation"
+                  aria-label="Navigasi Halaman Direktori"
+                  className="flex items-center gap-1.5"
+                >
+                  {/* Tombol Sebelumnya */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage === 1}
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    className="h-8 rounded-xl px-2.5 text-xs font-bold gap-1"
+                    aria-label="Halaman sebelumnya"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Sebelumnya</span>
+                  </Button>
+
+                  {/* Tombol Angka Halaman */}
+                  <div className="flex items-center gap-1">
+                    {pageNumbers.map((p, idx) => {
+                      if (p === "ellipsis") {
+                        return (
+                          <span
+                            key={`ellipsis-${idx}`}
+                            className="px-1 text-xs text-muted-foreground select-none"
+                          >
+                            …
+                          </span>
+                        );
+                      }
+                      const isCurrent = p === currentPage;
+                      return (
+                        <Button
+                          key={p}
+                          variant={isCurrent ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(p)}
+                          className={`h-8 w-8 p-0 rounded-xl text-xs font-bold transition-all ${
+                            isCurrent
+                              ? "bg-primary text-primary-foreground shadow-xs pointer-events-none"
+                              : "hover:bg-muted"
+                          }`}
+                          aria-label={`Ke halaman ${p}`}
+                          aria-current={isCurrent ? "page" : undefined}
+                        >
+                          {p}
+                        </Button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tombol Selanjutnya */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={currentPage === totalPages}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    className="h-8 rounded-xl px-2.5 text-xs font-bold gap-1"
+                    aria-label="Halaman selanjutnya"
+                  >
+                    <span className="hidden sm:inline">Selanjutnya</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </nav>
+              </div>
+            )}
           </div>
 
           {/* Kolom Peta (Desktop Sticky & Mobile Map Mode) */}
