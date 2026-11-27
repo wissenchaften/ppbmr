@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-const LOGO_PPBMR_URL = "/logo-ppbmr.png";
+const LOGO_PPBMR_URL = "/logo-ppbmr.webp";
 
 export function SiteHeader() {
   const { session, isAdmin, isMember } = useAuth();

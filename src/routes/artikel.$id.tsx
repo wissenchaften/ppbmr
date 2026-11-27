@@ -6,16 +6,50 @@ import { useAuth } from "@/lib/auth";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { MarkdownView } from "@/components/MarkdownView";
 import { trackEvent } from "@/lib/analytics";
+import { stripMarkdownExcerpt } from "@/lib/index-helpers";
+
+async function fetchArticleById(id: string) {
+  const { data, error } = await supabase
+    .from("articles")
+    .select("*,workshops(name,slug,logo_url),article_categories(name,slug)")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
 
 export const Route = createFileRoute("/artikel/$id")({
-  head: () => ({
-    meta: [
-      { title: "Artikel — PPBMR Malang Raya" },
-      { name: "description", content: "Artikel dari bengkel anggota PPBMR Malang Raya." },
-      { property: "og:title", content: "Artikel — PPBMR Malang Raya" },
-      { property: "og:description", content: "Baca artikel dari bengkel anggota PPBMR." },
-    ],
-  }),
+  loader: async ({ context, params }) => {
+    try {
+      const article = await context.queryClient.ensureQueryData({
+        queryKey: ["article", params.id, undefined],
+        queryFn: () => fetchArticleById(params.id),
+      });
+      return { article };
+    } catch {
+      return { article: null };
+    }
+  },
+  head: ({ loaderData }) => {
+    const article = loaderData?.article;
+    const title = article?.title
+      ? `${article.title} — PPBMR Malang Raya`
+      : "Artikel — PPBMR Malang Raya";
+    const description = article?.content
+      ? stripMarkdownExcerpt(article.content, 155)
+      : "Artikel dari bengkel anggota PPBMR Malang Raya.";
+    const ogImage = article?.cover_url || "/logo-ppbmr.webp";
+
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:image", content: ogImage },
+      ],
+    };
+  },
   component: ArticlePage,
 });
 
@@ -25,15 +59,7 @@ function ArticlePage() {
   const { data: a, isLoading } = useQuery({
     queryKey: ["article", id, session?.user.id],
     enabled: !loading,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("articles")
-        .select("*,workshops(name,slug,logo_url),article_categories(name,slug)")
-        .eq("id", id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => fetchArticleById(id),
   });
 
   useEffect(() => {

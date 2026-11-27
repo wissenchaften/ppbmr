@@ -2,9 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { parseMapsInfo } from "@/lib/maps";
+import { isAllowedGoogleMapsUrl, isSafeExternalHttpUrl } from "@/lib/url-safety";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+const FETCH_TIMEOUT_MS = 8000;
 
 function htmlToText(html: string) {
   return html
@@ -36,16 +38,23 @@ export const resolveMapsLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ mapsUrl: z.string().url().max(2000) }).parse(d))
   .handler(async ({ data }) => {
+    if (!isAllowedGoogleMapsUrl(data.mapsUrl)) {
+      throw new Error("Tautan harus berasal dari domain resmi Google Maps.");
+    }
+
     let resolvedUrl = data.mapsUrl;
     let mapsHtml = "";
     try {
       const r = await fetch(data.mapsUrl, {
         redirect: "follow",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         headers: { "User-Agent": UA, "Accept-Language": "id-ID,id" },
       });
-      resolvedUrl = r.url || data.mapsUrl;
-      const html = await r.text();
-      mapsHtml = html.slice(0, 100000);
+      if (r.url && isAllowedGoogleMapsUrl(r.url)) {
+        resolvedUrl = r.url;
+        const html = await r.text();
+        mapsHtml = html.slice(0, 100000);
+      }
     } catch {
       /* abaikan kegagalan jaringan */
     }
@@ -96,8 +105,17 @@ export const autofillFromMaps = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    // Catatan konfigurasi AI Autofill:
+    // Saat ini menggunakan LOVABLE_API_KEY; untuk deployment mandiri non-Lovable,
+    // ganti endpoint & key di bawah dengan penyedia AI pilihan (mis. Google Gemini API).
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("Layanan AI belum tersedia");
+    if (!apiKey) {
+      throw new Error("Layanan AI Autofill belum dikonfigurasi pada server ini.");
+    }
+
+    if (!isAllowedGoogleMapsUrl(data.mapsUrl)) {
+      throw new Error("Tautan harus berasal dari domain resmi Google Maps.");
+    }
 
     // 1. Buka link Google Maps (link pendek ikut diarahkan ke link panjang)
     let resolvedUrl = data.mapsUrl;
@@ -105,16 +123,19 @@ export const autofillFromMaps = createServerFn({ method: "POST" })
     try {
       const r = await fetch(data.mapsUrl, {
         redirect: "follow",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         headers: { "User-Agent": UA, "Accept-Language": "id-ID,id" },
       });
-      resolvedUrl = r.url || data.mapsUrl;
-      const html = await r.text();
-      mapsText = html.slice(0, 200000);
+      if (r.url && isAllowedGoogleMapsUrl(r.url)) {
+        resolvedUrl = r.url;
+        const html = await r.text();
+        mapsText = html.slice(0, 200000);
+      }
     } catch {
       /* abaikan */
     }
 
-    // 2. Cari website bengkel
+    // 2. Cari website bengkel (validasi URL publik untuk mencegah SSRF)
     let website = data.website?.trim() || "";
     if (!website) {
       const cands = (
@@ -130,15 +151,25 @@ export const autofillFromMaps = createServerFn({ method: "POST" })
 
     let siteText = "";
     let links = { instagram: "", facebook: "", youtube: "", tiktok: "", whatsapp: "" };
-    if (website) {
+    if (website && isSafeExternalHttpUrl(website)) {
       try {
-        const r = await fetch(website, { redirect: "follow", headers: { "User-Agent": UA } });
-        const html = await r.text();
-        links = findLinks(html);
-        siteText = htmlToText(html).slice(0, 12000);
+        const r = await fetch(website, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          headers: { "User-Agent": UA },
+        });
+        if (!r.url || isSafeExternalHttpUrl(r.url)) {
+          const html = await r.text();
+          links = findLinks(html);
+          siteText = htmlToText(html).slice(0, 12000);
+        } else {
+          website = "";
+        }
       } catch {
         website = "";
       }
+    } else {
+      website = "";
     }
 
     const titleMatch = mapsText.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i);

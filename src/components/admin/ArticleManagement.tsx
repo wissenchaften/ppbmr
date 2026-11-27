@@ -17,6 +17,7 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ADMIN_PAGE_SIZE,
+  ARTICLE_STATUS_CONFIG,
   buildModerationUpdatePayload,
   paginateItems,
   slugifyText,
@@ -54,11 +55,7 @@ import {
   AdminPagination,
   AdminSubNav,
 } from "@/components/admin/AdminLayoutPrimitives";
-import {
-  ARTICLE_STATUS_CONFIG,
-  ArticleReviewSheet,
-  type AdminArticleItem,
-} from "@/components/admin/ArticleReviewSheet";
+import { ArticleReviewSheet, type AdminArticleItem } from "@/components/admin/ArticleReviewSheet";
 
 export function ArticleManagement({
   activeSub,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWhatsAppUrl,
-  buildConsultationWhatsAppUrl,
   formatDate,
   stripMarkdownExcerpt,
   parseSearchQuery,
@@ -237,26 +236,6 @@ describe("index-helpers", () => {
       expect(formatDistance(1.0)).toBe("1.0 km");
       expect(formatDistance(2.45)).toBe("2.5 km");
       expect(formatDistance(15.2)).toBe("15.2 km");
-    });
-  });
-
-  describe("buildConsultationWhatsAppUrl", () => {
-    it("formats service, vehicle, complaint, schedule, and optional sender into WhatsApp text", () => {
-      const url = buildConsultationWhatsAppUrl("081234567890", "Bengkel Jaya", {
-        service: "Servis AC",
-        vehicle: "Avanza 2020",
-        complaint: "AC kurang dingin",
-        schedule: "Sabtu pagi",
-        sender: "Budi Santoso",
-      });
-      expect(url).toContain("https://wa.me/6281234567890?text=");
-      const decoded = decodeURIComponent(url?.split("text=")[1] ?? "");
-      expect(decoded).toContain("Bengkel Jaya");
-      expect(decoded).toContain("Pengirim: Budi Santoso");
-      expect(decoded).toContain("Layanan: Servis AC");
-      expect(decoded).toContain("Kendaraan: Avanza 2020");
-      expect(decoded).toContain("Keluhan: AC kurang dingin");
-      expect(decoded).toContain("Rencana datang: Sabtu pagi");
     });
   });
 

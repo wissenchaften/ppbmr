@@ -49,7 +49,7 @@ import {
 import { WorkshopCard } from "@/components/directory/WorkshopCard";
 import { WorkshopMapPanel } from "@/components/directory/WorkshopMapPanel";
 import { POPULAR_BENEFITS } from "@/components/dashboard/constants";
-import { buildSecretariatWaUrl, countActiveAreas } from "@/lib/admin-helpers";
+import { buildSecretariatWaUrl, countActiveAreas, WORKSHOP_AREAS } from "@/lib/admin-helpers";
 import {
   formatDate,
   stripMarkdownExcerpt,
@@ -60,9 +60,33 @@ import {
   parseWorkshopOpenStatus,
 } from "@/lib/index-helpers";
 
-const LOGO_PPBMR_URL = "/logo-ppbmr.png";
+const LOGO_PPBMR_URL = "/logo-ppbmr.webp";
+
+const DIRECTORY_WORKSHOP_COLUMNS =
+  "id,slug,name,address,area,lat,lng,phone,whatsapp,hours,services,benefits,description,logo_url,maps_url,promo_title,promo_text,is_active,sort_order";
+
+async function fetchDirectoryWorkshops() {
+  const { data, error } = await supabase
+    .from("workshops")
+    .select(DIRECTORY_WORKSHOP_COLUMNS)
+    .order("sort_order", { ascending: true, nullsFirst: false })
+    .order("name");
+  if (error) throw error;
+  return (data ?? []).filter((w) => w.is_active !== false);
+}
 
 export const Route = createFileRoute("/")({
+  loader: async ({ context }) => {
+    try {
+      await context.queryClient.ensureQueryData({
+        queryKey: ["workshops"],
+        queryFn: fetchDirectoryWorkshops,
+      });
+    } catch {
+      /* client fallback via useQuery */
+    }
+    return null;
+  },
   head: () => ({
     meta: [
       { title: "Daftar Bengkel Malang & Sekitarnya | PPBMR" },
@@ -82,20 +106,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const AREAS = [
-  "Semua",
-  "Kota Malang",
-  "Kabupaten Malang",
-  "Kota Batu",
-  "Mojokerto",
-  "Lamongan",
-  "Jombang",
-  "Blitar",
-  "Pasuruan",
-  "Sidoarjo",
-  "Tuban",
-  "Jawa Timur Lainnya",
-] as const;
+const AREAS = ["Semua", ...WORKSHOP_AREAS] as const;
 
 const POPULAR_SERVICES = [
   "Semua Layanan",
@@ -144,15 +155,7 @@ function Index() {
     refetch: refetchWorkshops,
   } = useQuery({
     queryKey: ["workshops"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("workshops")
-        .select("*")
-        .order("sort_order", { ascending: true, nullsFirst: false })
-        .order("name");
-      if (error) throw error;
-      return (data ?? []).filter((w) => w.is_active !== false);
-    },
+    queryFn: fetchDirectoryWorkshops,
   });
 
   // 1b. Query Pengaturan Kontak Sekretariat Dinamis

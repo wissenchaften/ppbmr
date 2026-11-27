@@ -43,24 +43,50 @@ import {
 } from "@/lib/index-helpers";
 import { trackEvent } from "@/lib/analytics";
 
+async function fetchWorkshopBySlug(slug: string) {
+  const { data, error } = await supabase
+    .from("workshops")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export const Route = createFileRoute("/bengkel/$slug")({
-  head: ({ params }) => {
-    const name = params.slug
+  loader: async ({ context, params }) => {
+    try {
+      const workshop = await context.queryClient.ensureQueryData({
+        queryKey: ["workshop", params.slug],
+        queryFn: () => fetchWorkshopBySlug(params.slug),
+      });
+      return { workshop };
+    } catch {
+      return { workshop: null };
+    }
+  },
+  head: ({ loaderData, params }) => {
+    const workshop = loaderData?.workshop;
+    const fallbackName = params.slug
       .split("-")
       .map((s) => (s[0] ?? "").toUpperCase() + s.slice(1))
       .join(" ");
+    const displayName =
+      workshop?.is_active !== false && workshop?.name ? workshop.name : fallbackName;
+    const description =
+      workshop?.is_active !== false && workshop?.description?.trim()
+        ? `${workshop.description.trim()} — ${workshop.area} | Anggota Resmi PPBMR Malang Raya.`
+        : `Profil resmi, layanan spesialisasi, benefit, rute Google Maps, dan artikel edukasi dari ${displayName}, anggota PPBMR Malang Raya.`;
+    const ogImage =
+      workshop?.is_active !== false && workshop?.logo_url ? workshop.logo_url : "/logo-ppbmr.webp";
+
     return {
       meta: [
-        { title: `${name} | Profil Bengkel Resmi PPBMR` },
-        {
-          name: "description",
-          content: `Profil resmi, layanan spesialisasi, benefit, rute Google Maps, dan artikel edukasi dari ${name}, anggota PPBMR Malang Raya.`,
-        },
-        { property: "og:title", content: `${name} | Profil Bengkel Resmi PPBMR` },
-        {
-          property: "og:description",
-          content: `Profil dan benefit ${name} anggota resmi PPBMR di Malang Raya.`,
-        },
+        { title: `${displayName} | Profil Bengkel Resmi PPBMR` },
+        { name: "description", content: description },
+        { property: "og:title", content: `${displayName} | Profil Bengkel Resmi PPBMR` },
+        { property: "og:description", content: description },
+        { property: "og:image", content: ogImage },
       ],
     };
   },
@@ -69,7 +95,7 @@ export const Route = createFileRoute("/bengkel/$slug")({
 
 function WorkshopPage() {
   const { slug } = Route.useParams();
-  const { session } = useAuth();
+  const { session, isAdmin } = useAuth();
   const [copied, setCopied] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [selectedService, setSelectedService] = useState("");
@@ -81,15 +107,7 @@ function WorkshopPage() {
     refetch,
   } = useQuery({
     queryKey: ["workshop", slug],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("workshops")
-        .select("*")
-        .eq("slug", slug)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => fetchWorkshopBySlug(slug),
   });
 
   const { data: articles = [] } = useQuery({
@@ -124,11 +142,15 @@ function WorkshopPage() {
     setSelectedService("");
   }, [slug]);
 
+  const isOwner = Boolean(session?.user.id && w?.owner_id === session.user.id);
+  const canViewInactive = isOwner || Boolean(isAdmin);
+  const isWorkshopHidden = Boolean(w && w.is_active === false && !canViewInactive);
+
   useEffect(() => {
-    if (w?.id) {
+    if (w?.id && !isWorkshopHidden) {
       trackEvent({ eventType: "workshop_view", workshopId: w.id });
     }
-  }, [w?.id]);
+  }, [w?.id, isWorkshopHidden]);
 
   const waTarget = w ? w.whatsapp || w.phone : null;
 
@@ -227,7 +249,7 @@ function WorkshopPage() {
     );
   }
 
-  if (!w) {
+  if (!w || isWorkshopHidden) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 text-center">
         <ShieldCheck className="mx-auto h-12 w-12 text-muted-foreground/60" />
@@ -243,7 +265,6 @@ function WorkshopPage() {
   }
 
   const hasActivePromo = Boolean(w.promo_title && w.promo_title.trim());
-  const isOwner = Boolean(session?.user.id && w.owner_id === session.user.id);
   const profileArticle = w.profile_article?.trim() || "";
   const orgProfile = w.organization_profile?.trim() || "";
   const slogan = w.description?.trim() || "";

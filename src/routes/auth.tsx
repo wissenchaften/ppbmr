@@ -2,13 +2,12 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const LOGO_PPBMR_URL = "/logo-ppbmr.png";
+const LOGO_PPBMR_URL = "/logo-ppbmr.webp";
 
 type AuthMode = "in" | "up" | "forgot" | "reset";
 
@@ -72,12 +71,7 @@ function AuthPage() {
     setBusy(true);
 
     if (mode === "in") {
-      const id = email.trim().toLowerCase();
-      const loginEmail = id.includes("@")
-        ? id
-        : id === "pbmr malang raya"
-          ? "admin@ppbmr-malangraya.id"
-          : id;
+      const loginEmail = email.trim().toLowerCase();
       const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
       if (error) toast.error(error.message);
     } else if (mode === "up") {
@@ -117,10 +111,17 @@ function AuthPage() {
   }
 
   async function google() {
-    const r = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth`,
+      },
     });
-    if (r.error) toast.error(String(r.error.message ?? r.error));
+    if (error) {
+      toast.error(error.message);
+      setBusy(false);
+    }
   }
 
   const heading =
@@ -163,9 +164,10 @@ function AuthPage() {
 
           {(mode === "in" || mode === "up" || mode === "forgot") && (
             <div>
-              <Label>{mode === "in" ? "Email atau username" : "Email"}</Label>
+              <Label>Email</Label>
               <Input
-                type={mode === "in" ? "text" : "email"}
+                type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -222,7 +224,13 @@ function AuthPage() {
         </form>
 
         {(mode === "in" || mode === "up") && (
-          <Button variant="outline" className="mt-3 w-full" onClick={google}>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full"
+            onClick={google}
+            disabled={busy}
+          >
             Lanjut dengan Google
           </Button>
         )}

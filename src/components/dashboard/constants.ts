@@ -1,4 +1,5 @@
 import type { Tables } from "@/integrations/supabase/types";
+import { WORKSHOP_AREAS, normalizeWhatsappDigits } from "@/lib/admin-helpers";
 
 export type DashboardSection =
   "overview" | "identity" | "services" | "promo" | "story" | "articles" | "account";
@@ -12,19 +13,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "story",
 ];
 
-export const AREAS = [
-  "Kota Malang",
-  "Kabupaten Malang",
-  "Kota Batu",
-  "Mojokerto",
-  "Lamongan",
-  "Jombang",
-  "Blitar",
-  "Pasuruan",
-  "Sidoarjo",
-  "Tuban",
-  "Jawa Timur Lainnya",
-] as const;
+export const AREAS = WORKSHOP_AREAS;
 
 export const POPULAR_SERVICES = [
   "Ganti Oli & Filter",
@@ -315,11 +304,8 @@ export function cleanPhoneToWhatsapp(val: string): string {
   const raw = val.trim();
   if (!raw) return "";
   if (raw.startsWith("https://wa.me/")) return raw;
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("62")) return `https://wa.me/${digits}`;
-  if (digits.startsWith("0")) return `https://wa.me/62${digits.slice(1)}`;
-  return `https://wa.me/${digits}`;
+  const digits = normalizeWhatsappDigits(raw);
+  return digits ? `https://wa.me/${digits}` : "";
 }
 
 export function getPhoneDisplay(waUrl: string): string {

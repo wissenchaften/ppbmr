@@ -5,7 +5,11 @@ import { Edit3, ExternalLink, Globe, Lock, Undo2, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { buildModerationUpdatePayload, isRejectionNoteValid } from "@/lib/admin-helpers";
+import {
+  ARTICLE_STATUS_CONFIG,
+  buildModerationUpdatePayload,
+  isRejectionNoteValid,
+} from "@/lib/admin-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,25 +37,6 @@ import {
 export type AdminArticleItem = Tables<"articles"> & {
   workshops?: { name: string; logo_url: string | null; slug: string } | null;
   article_categories?: { name: string } | null;
-};
-
-export const ARTICLE_STATUS_CONFIG: Record<string, { label: string; className: string }> = {
-  draft: {
-    label: "Draf",
-    className: "bg-muted text-muted-foreground border-border",
-  },
-  pending: {
-    label: "Menunggu Review",
-    className: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25",
-  },
-  published: {
-    label: "Terbit",
-    className: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25",
-  },
-  rejected: {
-    label: "Ditolak",
-    className: "bg-destructive/10 text-destructive border-destructive/25",
-  },
 };
 
 export function ArticleReviewSheet({

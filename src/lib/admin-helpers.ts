@@ -69,12 +69,31 @@ export function buildSecretariatWaUrl(phoneOrUrl: string | null | undefined): st
   if (trimmed.startsWith("https://wa.me/")) {
     return trimmed;
   }
-  const digits = normalizeWhatsappDigits(trimmed) || "6281234567890";
+  const digits = normalizeWhatsappDigits(trimmed) || "6285103472727";
   const text = encodeURIComponent(
     "Halo Pengurus PPBMR, saya pemilik bengkel di Malang dan tertarik bergabung dengan paguyuban.",
   );
   return `https://wa.me/${digits}?text=${text}`;
 }
+
+export const ARTICLE_STATUS_CONFIG: Record<string, { label: string; className: string }> = {
+  draft: {
+    label: "Draf",
+    className: "bg-muted text-muted-foreground border-border",
+  },
+  pending: {
+    label: "Menunggu Review",
+    className: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25",
+  },
+  published: {
+    label: "Terbit",
+    className: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25",
+  },
+  rejected: {
+    label: "Ditolak",
+    className: "bg-destructive/10 text-destructive border-destructive/25",
+  },
+};
 
 /**
  * Counts unique active workshop areas for directory statistics.

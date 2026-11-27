@@ -1,20 +1,8 @@
+import { normalizeWhatsappDigits } from "@/lib/admin-helpers";
+
 /**
  * Helper functions for the main workshop directory / home page (/index.tsx).
  */
-
-/**
- * Normalizes a phone or WhatsApp string to Indonesian international digits (62...).
- */
-export function normalizeWhatsAppDigits(phoneOrWa: string | null | undefined): string | null {
-  if (!phoneOrWa) return null;
-  const digits = phoneOrWa.trim().replace(/\D/g, "");
-  if (!digits) return null;
-  return digits.startsWith("62")
-    ? digits
-    : digits.startsWith("0")
-      ? `62${digits.slice(1)}`
-      : digits;
-}
 
 /**
  * Normalizes phone or WhatsApp string to a direct WhatsApp API URL with a polite inquiry message.
@@ -24,51 +12,13 @@ export function buildWhatsAppUrl(
   workshopName: string = "Bengkel",
   customMessage?: string,
 ): string | null {
-  const fullNumber = normalizeWhatsAppDigits(phoneOrWa);
+  const fullNumber = normalizeWhatsappDigits(phoneOrWa);
   if (!fullNumber) return null;
   const message = encodeURIComponent(
     customMessage?.trim() ||
       `Halo ${workshopName}, saya melihat informasi bengkel Anda di portal PPBMR Malang Raya. Saya ingin konsultasi / servis kendaraan.`,
   );
   return `https://wa.me/${fullNumber}?text=${message}`;
-}
-
-export interface ConsultationWhatsAppPayload {
-  service?: string | undefined;
-  vehicle?: string | undefined;
-  complaint?: string | undefined;
-  schedule?: string | undefined;
-  sender?: string | undefined;
-}
-
-/**
- * Builds a structured WhatsApp consultation/booking URL for a specific workshop and service.
- */
-export function buildConsultationWhatsAppUrl(
-  phoneOrWa: string | null | undefined,
-  workshopName: string,
-  payload: ConsultationWhatsAppPayload,
-): string | null {
-  const lines = [
-    `Halo ${workshopName}, saya menemukan profil bengkel Anda di portal PPBMR Malang Raya dan ingin konsultasi / booking servis:`,
-  ];
-  if (payload.sender?.trim()) {
-    lines.push(`- Pengirim: ${payload.sender.trim()}`);
-  }
-  if (payload.service?.trim()) {
-    lines.push(`- Layanan: ${payload.service.trim()}`);
-  }
-  if (payload.vehicle?.trim()) {
-    lines.push(`- Kendaraan: ${payload.vehicle.trim()}`);
-  }
-  if (payload.complaint?.trim()) {
-    lines.push(`- Keluhan: ${payload.complaint.trim()}`);
-  }
-  if (payload.schedule?.trim()) {
-    lines.push(`- Rencana datang: ${payload.schedule.trim()}`);
-  }
-  lines.push("Mohon info estimasi dan ketersediaan jadwal. Terima kasih.");
-  return buildWhatsAppUrl(phoneOrWa, workshopName, lines.join("\n"));
 }
 
 export interface WorkshopOpenStatus {

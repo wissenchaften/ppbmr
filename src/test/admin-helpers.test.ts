@@ -61,7 +61,7 @@ describe("admin helpers", () => {
 
   it("builds secretariat WhatsApp URL with fallback", () => {
     expect(buildSecretariatWaUrl("0811223344")).toContain("https://wa.me/62811223344?text=");
-    expect(buildSecretariatWaUrl(null)).toContain("https://wa.me/6281234567890?text=");
+    expect(buildSecretariatWaUrl(null)).toContain("https://wa.me/6285103472727?text=");
   });
 
   it("counts unique non-empty workshop areas", () => {

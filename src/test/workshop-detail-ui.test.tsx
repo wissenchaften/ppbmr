@@ -93,6 +93,8 @@ vi.mock("@/lib/analytics", () => ({
   trackEvent: vi.fn(),
 }));
 
+let currentMainWorkshop = { ...mockMainWorkshop };
+
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => {
@@ -100,7 +102,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         return {
           select: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: mockMainWorkshop, error: null }),
+              maybeSingle: async () => ({ data: currentMainWorkshop, error: null }),
             }),
             neq: async () => ({ data: mockOtherWorkshops, error: null }),
           }),
@@ -127,6 +129,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 describe("WorkshopDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentMainWorkshop = { ...mockMainWorkshop };
     mockUseAuth.mockReturnValue({ session: null });
   });
 
@@ -166,5 +169,23 @@ describe("WorkshopDetailPage", () => {
       expect(screen.getByText("Bengkel Sahabat Batu")).toBeDefined();
     });
     expect(screen.getByText("Gratis Cek Kaki-kaki")).toBeDefined();
+  });
+
+  it("hides inactive workshops from non-owner public visitors", async () => {
+    currentMainWorkshop = { ...mockMainWorkshop, is_active: false };
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const WorkshopPage = Route.options.component as React.ComponentType;
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkshopPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Bengkel Tidak Ditemukan" })).toBeDefined();
+    });
   });
 });

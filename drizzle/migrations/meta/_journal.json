@@ -61,29 +61,43 @@
     {
       "idx": 8,
       "version": "7",
+      "when": 1791533500000,
+      "tag": "0008_seed_ppbmr_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
       "when": 1791534000000,
       "tag": "0009_admin_security_and_integrity",
       "breakpoints": true
     },
     {
-      "idx": 9,
+      "idx": 10,
       "version": "7",
       "when": 1791535000000,
       "tag": "0010_admin_phase2_operations",
       "breakpoints": true
     },
     {
-      "idx": 10,
+      "idx": 11,
       "version": "7",
       "when": 1791536000000,
       "tag": "0011_admin_phase3_onboarding_and_moderation",
       "breakpoints": true
     },
     {
-      "idx": 11,
+      "idx": 12,
       "version": "7",
       "when": 1791537000000,
       "tag": "0012_admin_phase4_audit_and_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791538000000,
+      "tag": "0013_production_rls_and_indexes",
       "breakpoints": true
     }
   ]
