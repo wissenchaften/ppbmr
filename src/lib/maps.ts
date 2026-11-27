@@ -81,6 +81,17 @@ export function businessMapsUrl({
   return "https://maps.google.com";
 }
 
+/**
+ * Mengembalikan URL Google Maps yang valid (http/https) jika tersedia di profil bengkel,
+ * atau null bila belum diisi agar tautan ulasan hanya muncul untuk profil terhubung.
+ */
+export function getSafeGoogleMapsUrl(mapsUrl?: string | null): string | null {
+  const trimmed = mapsUrl?.trim();
+  if (!trimmed) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  return trimmed;
+}
+
 export interface MapsInfo {
   lat: number | null;
   lng: number | null;

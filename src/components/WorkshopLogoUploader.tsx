@@ -113,14 +113,14 @@ export function WorkshopLogoUploader({
         disabled={disabled || isUploading}
       />
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 rounded-2xl border border-border bg-card p-4 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 rounded-2xl border border-border bg-card p-3.5 sm:p-4 shadow-2xs">
         {/* Logo Preview Square */}
         <div
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => !disabled && !isUploading && fileInputRef.current?.click()}
-          className={`relative group flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-all ${
+          className={`relative group flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-all ${
             isDragging
               ? "border-primary bg-primary/10 scale-102"
               : "border-border hover:border-primary/50 bg-muted/20"
@@ -142,9 +142,9 @@ export function WorkshopLogoUploader({
             </div>
           )}
 
-          {/* Hover Overlay */}
+          {/* Hover Overlay (desktop only; mobile uses visible buttons below) */}
           {!isUploading && !disabled && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="hidden sm:flex absolute inset-0 items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
               <span className="text-center text-[11px] font-bold text-white px-1">
                 {value ? "Ganti Logo" : "Pilih Logo"}
               </span>
@@ -153,7 +153,7 @@ export function WorkshopLogoUploader({
         </div>
 
         {/* Details & Actions */}
-        <div className="flex-1 space-y-2">
+        <div className="w-full flex-1 min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -161,9 +161,9 @@ export function WorkshopLogoUploader({
               size="sm"
               disabled={disabled || isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="gap-1.5 font-bold"
+              className="min-h-11 sm:min-h-8 gap-1.5 text-xs font-bold px-3.5"
             >
-              <UploadCloud className="h-4 w-4" />
+              <UploadCloud className="h-4 w-4 shrink-0" />
               {value ? "Ganti Logo Bengkel" : "Unggah Logo"}
             </Button>
 
@@ -174,9 +174,9 @@ export function WorkshopLogoUploader({
                 size="sm"
                 disabled={disabled || isUploading}
                 onClick={handleRemove}
-                className="gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="min-h-11 sm:min-h-8 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive px-3"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 Hapus Logo
               </Button>
             )}
@@ -187,17 +187,21 @@ export function WorkshopLogoUploader({
               Format: <span className="font-semibold text-foreground">PNG, JPG, WebP</span> (Maks.
               2MB). Rasio kotak 1:1 direkomendasikan.
             </p>
-            <p className="text-[11px] text-muted-foreground/80 flex items-center gap-1">
-              <Sparkles className="h-3 w-3 text-signal inline" />
-              Gambar otomatis dikompresi & dikonversi ke format WebP ringan agar cepat dimuat.
+            <p className="text-[11px] text-muted-foreground/80 flex items-start gap-1">
+              <Sparkles className="h-3 w-3 text-signal shrink-0 mt-0.5" />
+              <span>
+                Gambar otomatis dikompresi &amp; dikonversi ke format WebP ringan agar cepat dimuat.
+              </span>
             </p>
           </div>
 
           {stats && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              <Sparkles className="h-3 w-3" />
-              Ukuran berkurang dari {formatFileSize(stats.original)} menjadi{" "}
-              {formatFileSize(stats.compressed)}
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span>
+                Ukuran berkurang dari {formatFileSize(stats.original)} menjadi{" "}
+                {formatFileSize(stats.compressed)}
+              </span>
             </div>
           )}
         </div>

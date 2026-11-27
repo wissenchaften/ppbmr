@@ -120,94 +120,102 @@ export function MarkdownEditor({
   return (
     <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 p-2 sm:px-3 sm:py-2">
         <div className="flex flex-wrap items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Tebal (Bold)"
+            aria-label="Tebal (Bold)"
             onClick={() => applyFormat("**", "**", "teks tebal")}
           >
-            <Bold className="h-4 w-4" />
+            <Bold className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Miring (Italic)"
+            aria-label="Miring (Italic)"
             onClick={() => applyFormat("*", "*", "teks miring")}
           >
-            <Italic className="h-4 w-4" />
+            <Italic className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div className="h-4 w-px bg-border mx-1" />
+          <div className="hidden sm:block h-4 w-px bg-border mx-1" />
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Judul Bab (Heading 2)"
+            aria-label="Judul Bab (Heading 2)"
             onClick={() => applyLinePrefix("##", "Judul Bab")}
           >
-            <Heading2 className="h-4 w-4" />
+            <Heading2 className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Sub Judul (Heading 3)"
+            aria-label="Sub Judul (Heading 3)"
             onClick={() => applyLinePrefix("###", "Sub Judul")}
           >
-            <Heading3 className="h-4 w-4" />
+            <Heading3 className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div className="h-4 w-px bg-border mx-1" />
+          <div className="hidden sm:block h-4 w-px bg-border mx-1" />
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Daftar Poin (Bullet List)"
+            aria-label="Daftar Poin (Bullet List)"
             onClick={() => applyLinePrefix("-", "Poin")}
           >
-            <List className="h-4 w-4" />
+            <List className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Daftar Angka (Numbered List)"
+            aria-label="Daftar Angka (Numbered List)"
             onClick={() => applyLinePrefix("1.", "Langkah")}
           >
-            <ListOrdered className="h-4 w-4" />
+            <ListOrdered className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-10 sm:h-8 sm:w-8 p-0"
             title="Kutipan (Quote)"
+            aria-label="Kutipan (Quote)"
             onClick={() => applyLinePrefix(">", "Kutipan atau tips penting...")}
           >
-            <Quote className="h-4 w-4" />
+            <Quote className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div className="h-4 w-px bg-border mx-1" />
+          <div className="hidden sm:block h-4 w-px bg-border mx-1" />
           <Popover open={ytOpen} onOpenChange={setYtOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 hover:bg-red-500/10 hover:text-red-500"
+                className="h-11 w-10 sm:h-8 sm:w-8 p-0 hover:bg-red-500/10 hover:text-red-500"
                 title="Sisipkan Video YouTube"
+                aria-label="Sisipkan Video YouTube"
               >
-                <Video className="h-4 w-4 text-red-500" />
+                <Video className="h-4 w-4 text-red-500" aria-hidden="true" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-80 p-4 space-y-3" align="start">
+            <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] p-4 space-y-3" align="start">
               <div className="space-y-1">
                 <h4 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
                   <Video className="h-4 w-4 text-red-500" /> Sisipkan Video YouTube
@@ -227,7 +235,7 @@ export function MarkdownEditor({
                       handleInsertYouTube();
                     }
                   }}
-                  className="text-xs"
+                  className="min-h-11 sm:min-h-9"
                   autoFocus
                 />
                 {ytUrl.trim() && !isValidYouTubeUrl(ytUrl) && (
@@ -242,7 +250,7 @@ export function MarkdownEditor({
                   variant="outline"
                   size="sm"
                   onClick={() => setYtOpen(false)}
-                  className="text-xs h-7 px-2.5"
+                  className="text-xs min-h-11 sm:min-h-7 sm:h-7 px-3 sm:px-2.5"
                 >
                   Batal
                 </Button>
@@ -252,7 +260,7 @@ export function MarkdownEditor({
                   variant="signal"
                   disabled={!ytUrl.trim() || !isValidYouTubeUrl(ytUrl)}
                   onClick={handleInsertYouTube}
-                  className="text-xs h-7 px-3 font-bold"
+                  className="text-xs min-h-11 sm:min-h-7 sm:h-7 px-3 font-bold"
                 >
                   Sisipkan Video
                 </Button>
@@ -262,28 +270,28 @@ export function MarkdownEditor({
         </div>
 
         {/* Tab Switcher: Tulis vs Pratinjau */}
-        <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+        <div className="flex w-full sm:w-auto items-center rounded-lg border border-border bg-background p-0.5">
           <button
             type="button"
             onClick={() => setTab("write")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`flex-1 sm:flex-initial flex min-h-11 sm:min-h-8 items-center justify-center gap-1.5 rounded-md px-3 sm:px-2.5 py-1 text-xs font-semibold transition-colors ${
               tab === "write"
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Edit3 className="h-3.5 w-3.5" /> Tulis
+            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" /> Tulis
           </button>
           <button
             type="button"
             onClick={() => setTab("preview")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+            className={`flex-1 sm:flex-initial flex min-h-11 sm:min-h-8 items-center justify-center gap-1.5 rounded-md px-3 sm:px-2.5 py-1 text-xs font-semibold transition-colors ${
               tab === "preview"
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Eye className="h-3.5 w-3.5" /> Pratinjau
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Pratinjau
           </button>
         </div>
       </div>

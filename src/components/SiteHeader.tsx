@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import logo from "@/assets/ppbmr-logo.webp.asset.json";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+const LOGO_PPBMR_URL = "/logo-ppbmr.png";
+
 export function SiteHeader() {
   const { session, isAdmin, isMember } = useAuth();
   const navigate = useNavigate();
@@ -45,6 +47,19 @@ export function SiteHeader() {
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const { data: adminPendingCount = 0 } = useQuery({
+    queryKey: ["admin-pending-count"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("articles")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (error) return 0;
+      return count ?? 0;
+    },
+  });
 
   const userEmail = session?.user?.email ?? "";
   const userInitial = userEmail ? userEmail.charAt(0).toUpperCase() : "U";
@@ -83,15 +98,16 @@ export function SiteHeader() {
         {/* Top Signal Stripe */}
         <div className="h-1 bg-signal" />
 
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-2.5 sm:py-3">
           {/* Logo & Brand Identity */}
           <Link to="/" className="flex items-center gap-2.5 group">
             <img
-              src={logo.url}
+              src={LOGO_PPBMR_URL}
               alt="Logo PPBMR"
               width={80}
               height={42}
-              className="h-9 sm:h-10 w-auto transition-transform group-hover:scale-102"
+              className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-102"
+              loading="eager"
             />
             <div className="leading-tight">
               <div className="font-display text-lg font-black text-primary tracking-tight">
@@ -131,6 +147,11 @@ export function SiteHeader() {
               <Link to="/admin" className={linkClass} activeProps={activeClass}>
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                 <span>Admin</span>
+                {adminPendingCount > 0 && (
+                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-black text-amber-700 dark:text-amber-300">
+                    {adminPendingCount}
+                  </span>
+                )}
               </Link>
             )}
           </nav>
@@ -255,11 +276,12 @@ export function SiteHeader() {
                   <SheetHeader className="text-left border-b pb-4">
                     <SheetTitle className="flex items-center gap-2.5">
                       <img
-                        src={logo.url}
+                        src={LOGO_PPBMR_URL}
                         alt="Logo PPBMR"
                         width={60}
                         height={32}
-                        className="h-8 w-auto"
+                        className="h-8 w-auto object-contain"
+                        loading="eager"
                       />
                       <div>
                         <div className="font-display text-base font-black text-primary">PPBMR</div>
@@ -349,6 +371,11 @@ export function SiteHeader() {
                       >
                         <ShieldCheck className="h-4 w-4 text-primary" />
                         <span>Panel Admin PPBMR</span>
+                        {adminPendingCount > 0 && (
+                          <span className="ml-auto rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-black text-amber-700 dark:text-amber-300">
+                            {adminPendingCount}
+                          </span>
+                        )}
                       </Link>
                     )}
                   </nav>

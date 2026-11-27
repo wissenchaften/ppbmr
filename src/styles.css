@@ -28,6 +28,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-signal: var(--signal);
+  --color-signal-light: var(--signal-light);
   --color-signal-foreground: var(--signal-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -54,6 +55,7 @@
   --accent: oklch(0.95 0.03 255);
   --accent-foreground: oklch(0.3 0.12 262);
   --signal: oklch(0.58 0.22 27);
+  --signal-light: oklch(0.83 0.12 60);
   --signal-foreground: oklch(0.99 0 0);
   --destructive: oklch(0.58 0.22 27);
   --destructive-foreground: oklch(0.99 0 0);
@@ -65,6 +67,9 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
   * {
     border-color: var(--color-border);
   }
@@ -78,6 +83,21 @@
   h3 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
+  }
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 }
 

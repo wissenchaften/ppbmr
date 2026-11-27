@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { MarkdownView } from "@/components/MarkdownView";
+import { trackEvent } from "@/lib/analytics";
 
 export const Route = createFileRoute("/artikel/$id")({
   head: () => ({
@@ -33,6 +35,16 @@ function ArticlePage() {
       return data;
     },
   });
+
+  useEffect(() => {
+    if (a?.id && a.status === "published") {
+      trackEvent({
+        eventType: "article_view",
+        articleId: a.id,
+        workshopId: a.workshop_id ?? undefined,
+      });
+    }
+  }, [a?.id, a?.status, a?.workshop_id]);
   if (isLoading || loading)
     return <div className="mx-auto max-w-3xl px-4 py-12 text-muted-foreground">Memuat…</div>;
   if (!a)

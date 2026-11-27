@@ -63,9 +63,9 @@ export function SocialLinks({ w }: { w: Socials }) {
           target="_blank"
           rel="noreferrer"
           aria-label={label}
-          className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-transform hover:scale-105 ${className}`}
+          className={`inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-full px-3.5 py-2 text-xs sm:text-sm font-semibold transition-transform hover:scale-105 active:scale-95 ${className}`}
         >
-          <Icon className="h-4 w-4" /> {label}
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> {label}
         </a>
       ))}
     </div>

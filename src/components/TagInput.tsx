@@ -66,14 +66,14 @@ export function TagInput({
           onKeyDown={handleKeyDown}
           placeholder={value.length >= maxTags ? "Maksimal tag tercapai" : placeholder}
           disabled={disabled || value.length >= maxTags}
-          className="flex-1"
+          className="min-w-0 flex-1 min-h-11"
         />
         <Button
           type="button"
           variant="outline"
           onClick={() => addTag(input)}
           disabled={disabled || !input.trim() || value.length >= maxTags}
-          className="shrink-0"
+          className="shrink-0 min-h-11"
         >
           <Plus className="mr-1 h-4 w-4" /> Tambah
         </Button>
@@ -84,17 +84,17 @@ export function TagInput({
           {value.map((tag, idx) => (
             <span
               key={idx}
-              className="inline-flex items-center gap-1 rounded-md bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-secondary/80"
+              className="inline-flex min-h-10 sm:min-h-7 items-center gap-1 rounded-md bg-secondary pl-2.5 pr-1 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-secondary/80"
             >
               #{tag}
               {!disabled && (
                 <button
                   type="button"
                   onClick={() => removeTag(idx)}
-                  className="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none"
+                  className="inline-flex h-8 w-8 sm:h-5 sm:w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={`Hapus tag ${tag}`}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
                 </button>
               )}
             </span>

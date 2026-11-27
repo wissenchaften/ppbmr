@@ -8,6 +8,75 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_audit_logs: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          details: Json;
+          id: string;
+          target_id: string;
+          target_type: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          details?: Json;
+          id?: string;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          created_at?: string;
+          details?: Json;
+          id?: string;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [];
+      };
+      analytics_events: {
+        Row: {
+          article_id: string | null;
+          created_at: string;
+          event_type: string;
+          id: string;
+          workshop_id: string | null;
+        };
+        Insert: {
+          article_id?: string | null;
+          created_at?: string;
+          event_type: string;
+          id?: string;
+          workshop_id?: string | null;
+        };
+        Update: {
+          article_id?: string | null;
+          created_at?: string;
+          event_type?: string;
+          id?: string;
+          workshop_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "analytics_events_article_id_fkey";
+            columns: ["article_id"];
+            isOneToOne: false;
+            referencedRelation: "articles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "analytics_events_workshop_id_fkey";
+            columns: ["workshop_id"];
+            isOneToOne: false;
+            referencedRelation: "workshops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       article_categories: {
         Row: {
           created_at: string;
@@ -145,6 +214,7 @@ export type Database = {
           hours: string | null;
           id: string;
           instagram: string | null;
+          is_active: boolean;
           lat: number;
           lng: number;
           logo_url: string | null;
@@ -174,6 +244,7 @@ export type Database = {
           hours?: string | null;
           id?: string;
           instagram?: string | null;
+          is_active?: boolean;
           lat: number;
           lng: number;
           logo_url?: string | null;
@@ -203,6 +274,7 @@ export type Database = {
           hours?: string | null;
           id?: string;
           instagram?: string | null;
+          is_active?: boolean;
           lat?: number;
           lng?: number;
           logo_url?: string | null;
@@ -224,11 +296,96 @@ export type Database = {
         };
         Relationships: [];
       };
+      site_settings: {
+        Row: {
+          key: string;
+          updated_at: string;
+          value: string;
+        };
+        Insert: {
+          key: string;
+          updated_at?: string;
+          value: string;
+        };
+        Update: {
+          key?: string;
+          updated_at?: string;
+          value?: string;
+        };
+        Relationships: [];
+      };
+      workshop_applications: {
+        Row: {
+          address: string;
+          admin_note: string | null;
+          applicant_id: string;
+          area: string;
+          created_at: string;
+          created_workshop_id: string | null;
+          id: string;
+          lat: number | null;
+          lng: number | null;
+          maps_url: string | null;
+          notes: string | null;
+          phone: string | null;
+          status: string;
+          workshop_name: string;
+        };
+        Insert: {
+          address: string;
+          admin_note?: string | null;
+          applicant_id: string;
+          area?: string;
+          created_at?: string;
+          created_workshop_id?: string | null;
+          id?: string;
+          lat?: number | null;
+          lng?: number | null;
+          maps_url?: string | null;
+          notes?: string | null;
+          phone?: string | null;
+          status?: string;
+          workshop_name: string;
+        };
+        Update: {
+          address?: string;
+          admin_note?: string | null;
+          applicant_id?: string;
+          area?: string;
+          created_at?: string;
+          created_workshop_id?: string | null;
+          id?: string;
+          lat?: number | null;
+          lng?: number | null;
+          maps_url?: string | null;
+          notes?: string | null;
+          phone?: string | null;
+          status?: string;
+          workshop_name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workshop_applications_created_workshop_id_fkey";
+            columns: ["created_workshop_id"];
+            isOneToOne: false;
+            referencedRelation: "workshops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
+      approve_workshop_application: {
+        Args: {
+          _application_id: string;
+          _lat?: number | null;
+          _lng?: number | null;
+        };
+        Returns: string;
+      };
       assign_workshop_owner: {
         Args: { _email: string; _workshop_id: string };
         Returns: undefined;
@@ -241,6 +398,10 @@ export type Database = {
         Returns: boolean;
       };
       is_member: { Args: { _user_id: string }; Returns: boolean };
+      set_admin_role: {
+        Args: { _grant: boolean; _target_user_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       app_role: "admin" | "member";

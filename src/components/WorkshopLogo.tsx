@@ -10,7 +10,9 @@ export function WorkshopLogo({
   className?: string;
 }) {
   const initials = name
-    .split(" ")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
+    .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0])
     .join("")

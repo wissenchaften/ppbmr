@@ -16,6 +16,7 @@
 - Article publishing is enforced in the database (trigger forces non-admin writes to `pending`); admins choose `public` or `members` visibility — keeps moderation tamper-proof.
 - Workshop ownership is assigned by admins via the `assign_workshop_owner` RPC; the first registered user becomes admin — no client-side role checks are trusted.
 - Maps use keyless Google Maps embed/direction URLs (src/lib/maps.ts) — no API key needed.
+- Do NOT invoke the `browser` subagent or record live browser UI click-through videos unless the user explicitly asks for it; still satisfy antislop R-35 by running typecheck, lint, production build, automated component interaction tests (Vitest / Testing Library), and element-by-element code inspection to save quota.
 
 <!-- antislop:start -->
 

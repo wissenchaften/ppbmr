@@ -90,14 +90,14 @@ export function ImageUploader({ value, onChange, userId, disabled = false }: Ima
           <img
             src={value}
             alt="Sampul artikel"
-            className="h-48 w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-44 sm:h-48 w-full object-cover transition-transform duration-300 sm:group-hover:scale-105"
           />
-          <div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 flex items-center justify-center gap-2">
+          <div className="hidden sm:flex absolute inset-0 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 items-center justify-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="bg-background/90 hover:bg-background"
+              className="bg-background/90 hover:bg-background min-h-9"
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled || isUploading}
             >
@@ -107,10 +107,33 @@ export function ImageUploader({ value, onChange, userId, disabled = false }: Ima
               type="button"
               variant="destructive"
               size="sm"
+              className="min-h-9"
               onClick={handleRemove}
               disabled={disabled || isUploading}
             >
               <Trash2 className="mr-1.5 h-4 w-4" /> Hapus
+            </Button>
+          </div>
+          <div className="flex sm:hidden items-center gap-2 border-t border-border bg-card p-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="flex-1 min-h-11 text-xs font-bold"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled || isUploading}
+            >
+              <ImageIcon className="mr-1.5 h-4 w-4 shrink-0" /> Ganti Gambar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="min-h-11 px-3.5 text-xs font-bold"
+              onClick={handleRemove}
+              disabled={disabled || isUploading}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4 shrink-0" /> Hapus
             </Button>
           </div>
         </div>

@@ -20,6 +20,10 @@ export interface UploadResult {
  * @returns UploadResult containing either the public URL or an error message
  */
 export async function uploadArticleCover(file: File, userId: string): Promise<UploadResult> {
+  if (!userId.trim()) {
+    return { error: "ID pengguna tidak ditemukan." };
+  }
+
   if (!file) {
     return { error: "File tidak ditemukan." };
   }
@@ -101,6 +105,10 @@ export async function uploadWorkshopLogo(
   workshopId: string,
   _userId?: string,
 ): Promise<UploadResult> {
+  if (!workshopId.trim()) {
+    return { error: "ID bengkel tidak ditemukan." };
+  }
+
   if (!file) {
     return { error: "File logo tidak ditemukan." };
   }

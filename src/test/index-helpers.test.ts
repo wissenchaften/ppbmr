@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWhatsAppUrl,
+  buildConsultationWhatsAppUrl,
   formatDate,
   stripMarkdownExcerpt,
   parseSearchQuery,
   matchesWorkshopSearch,
   calculateDistanceKm,
   formatDistance,
+  parseWorkshopOpenStatus,
+  getWorkshopCompletenessScore,
 } from "@/lib/index-helpers";
 
 describe("index-helpers", () => {
@@ -153,7 +156,9 @@ describe("index-helpers", () => {
       address: "Jl. Soekarno Hatta No. 12",
       area: "Kota Malang",
       services: ["Servis AC", "Ganti Oli", "Tune Up"],
+      benefits: ["Garansi Servis", "Ruang Tunggu Ber-AC"],
       description: "Spesialis servis AC dan kelistrikan mobil",
+      promo_title: "Diskon 20% Kuras Freon",
     };
 
     const mockWorkshopB = {
@@ -161,7 +166,9 @@ describe("index-helpers", () => {
       address: "Jl. S. Supriadi No. 99",
       area: "Kota Malang",
       services: ["Cat & Body Repair", "Oven"],
+      benefits: ["Free Wi-Fi"],
       description: "Ahli perbaikan bodi mobil",
+      promo_title: null,
     };
 
     it("matches all workshops when search is empty", () => {
@@ -197,6 +204,12 @@ describe("index-helpers", () => {
       expect(matchesWorkshopSearch(mockWorkshopA, parsed)).toBe(true);
       expect(matchesWorkshopSearch(mockWorkshopB, parsed)).toBe(false);
     });
+
+    it("matches benefits and promo_title tokens when searched", () => {
+      expect(matchesWorkshopSearch(mockWorkshopA, parseSearchQuery("garansi"))).toBe(true);
+      expect(matchesWorkshopSearch(mockWorkshopB, parseSearchQuery("garansi"))).toBe(false);
+      expect(matchesWorkshopSearch(mockWorkshopA, parseSearchQuery("freon"))).toBe(true);
+    });
   });
 
   describe("calculateDistanceKm", () => {
@@ -224,6 +237,95 @@ describe("index-helpers", () => {
       expect(formatDistance(1.0)).toBe("1.0 km");
       expect(formatDistance(2.45)).toBe("2.5 km");
       expect(formatDistance(15.2)).toBe("15.2 km");
+    });
+  });
+
+  describe("buildConsultationWhatsAppUrl", () => {
+    it("formats service, vehicle, complaint, schedule, and optional sender into WhatsApp text", () => {
+      const url = buildConsultationWhatsAppUrl("081234567890", "Bengkel Jaya", {
+        service: "Servis AC",
+        vehicle: "Avanza 2020",
+        complaint: "AC kurang dingin",
+        schedule: "Sabtu pagi",
+        sender: "Budi Santoso",
+      });
+      expect(url).toContain("https://wa.me/6281234567890?text=");
+      const decoded = decodeURIComponent(url?.split("text=")[1] ?? "");
+      expect(decoded).toContain("Bengkel Jaya");
+      expect(decoded).toContain("Pengirim: Budi Santoso");
+      expect(decoded).toContain("Layanan: Servis AC");
+      expect(decoded).toContain("Kendaraan: Avanza 2020");
+      expect(decoded).toContain("Keluhan: AC kurang dingin");
+      expect(decoded).toContain("Rencana datang: Sabtu pagi");
+    });
+  });
+
+  describe("parseWorkshopOpenStatus", () => {
+    it("recognizes 24 Jam schedule", () => {
+      expect(parseWorkshopOpenStatus("24 Jam (Layanan Panggilan Darurat)")).toEqual({
+        isOpen: true,
+        is24Hours: true,
+        label: "Buka 24 Jam",
+      });
+    });
+
+    it("detects open and closed status using Asia/Jakarta day and time", () => {
+      // 2026-11-27 is Friday. 03:00 UTC = 10:00 WIB
+      const fridayMorning = new Date("2026-11-27T03:00:00Z");
+      expect(parseWorkshopOpenStatus("Senin - Sabtu: 08.00 - 17.00", fridayMorning)).toEqual({
+        isOpen: true,
+        is24Hours: false,
+        label: "Buka Sekarang",
+      });
+
+      // 12:00 UTC = 19:00 WIB
+      const fridayEvening = new Date("2026-11-27T12:00:00Z");
+      expect(parseWorkshopOpenStatus("Senin - Sabtu: 08.00 - 17.00", fridayEvening)).toEqual({
+        isOpen: false,
+        is24Hours: false,
+        label: "Sedang Tutup",
+      });
+
+      // 2026-11-29 is Sunday. 03:00 UTC = 10:00 WIB
+      const sundayMorning = new Date("2026-11-29T03:00:00Z");
+      expect(parseWorkshopOpenStatus("Senin - Sabtu: 08.00 - 17.00", sundayMorning)).toEqual({
+        isOpen: false,
+        is24Hours: false,
+        label: "Sedang Tutup",
+      });
+    });
+
+    it("handles split weekday/Saturday hours", () => {
+      // 2026-11-28 is Saturday. 06:00 UTC = 13:00 WIB, 08:00 UTC = 15:00 WIB
+      const saturdayOpen = new Date("2026-11-28T06:00:00Z");
+      const saturdayClosed = new Date("2026-11-28T08:00:00Z");
+      const schedule = "Senin - Jumat: 08.00 - 16.00, Sabtu: 08.00 - 14.00";
+      expect(parseWorkshopOpenStatus(schedule, saturdayOpen)?.isOpen).toBe(true);
+      expect(parseWorkshopOpenStatus(schedule, saturdayClosed)?.isOpen).toBe(false);
+    });
+
+    it("returns null when day specification is absent so it never guesses", () => {
+      expect(parseWorkshopOpenStatus("08.00 - 17.00")).toBeNull();
+      expect(parseWorkshopOpenStatus(null)).toBeNull();
+    });
+  });
+
+  describe("getWorkshopCompletenessScore", () => {
+    it("scores a richly filled profile higher than a minimal profile", () => {
+      const minimal = getWorkshopCompletenessScore({ services: [], benefits: [] });
+      const rich = getWorkshopCompletenessScore({
+        logo_url: "https://example.com/logo.png",
+        description: "Spesialis AC & Kelistrikan",
+        services: ["Servis AC"],
+        benefits: ["Garansi Servis"],
+        hours: "Senin - Sabtu: 08.00 - 17.00",
+        whatsapp: "081234567890",
+        profile_article: "Artikel profil panjang",
+        promo_title: "Diskon 20%",
+        maps_url: "https://maps.app.goo.gl/abc",
+        instagram: "https://instagram.com/bengkel",
+      });
+      expect(rich).toBeGreaterThan(minimal);
     });
   });
 });
