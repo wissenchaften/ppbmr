@@ -243,6 +243,8 @@ Skema PostgreSQL dikelola melalui migrasi SQL di folder `drizzle/migrations/`:
 | `0010_admin_phase2_operations.sql`                | Menambah kolom `workshops.is_active`, RPC `set_admin_role`, serta tabel `site_settings` beserta RLS dan seed kontak sekretariat                                                                                                      |
 | `0011_admin_phase3_onboarding_and_moderation.sql` | Menambah tabel `workshop_applications` beserta RLS dan RPC `approve_workshop_application`                                                                                                                                            |
 | `0012_admin_phase4_audit_and_analytics.sql`       | Menambah tabel `admin_audit_logs` + 4 trigger audit otomatis, serta tabel `analytics_events` beserta RLS                                                                                                                             |
+| `0013_production_rls_and_indexes.sql`             | Menegakkan filter `is_active = true` pada RLS baca publik `workshops`, memperbarui kontak WA sekretariat, serta menambah constraint & indeks analitik                                                                                  |
+| `0014_cascade_delete_workshop_applications.sql`   | Mengubah FK `workshop_applications.created_workshop_id` menjadi `ON DELETE CASCADE` dan membersihkan riwayat `approved` yang bengkelnya sudah terhapus                                                                               |
 
 ### Lapisan Keamanan (Database & Server)
 

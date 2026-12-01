@@ -17,6 +17,7 @@
 - Workshop ownership is assigned by admins via the `assign_workshop_owner` RPC; the first registered user becomes admin — no client-side role checks are trusted.
 - Maps use keyless Google Maps embed/direction URLs (src/lib/maps.ts) — no API key needed.
 - Do NOT invoke the `browser` subagent or record live browser UI click-through videos unless the user explicitly asks for it; still satisfy antislop R-35 by running typecheck, lint, production build, automated component interaction tests (Vitest / Testing Library), and element-by-element code inspection to save quota.
+- **Dev/Prod Safety & Release Workflow**: Before modifying `drizzle/` migrations, `.env*`/`wrangler.jsonc`, auth/SSR, `src/lib/*.functions.ts`, fixing bugs, or deploying, read `.agents/skills/safe-release-workflow/SKILL.md`.
 
 <!-- antislop:start -->
 
@@ -35,3 +36,21 @@ For UI, copy, people, mobile layout, or code comments work, read `.agents/skills
   To update antislop later: download `antislop.md` again, or run `npx antislop-ai --update` if it was installed as skill folders.
 
 <!-- antislop:end -->
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
+
+### Coding standards
+
+Read `CODING_STANDARDS.md` during `/code-review` or when adding validation, server functions, or form error handling.

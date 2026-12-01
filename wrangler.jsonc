@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ppbmr-website",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-11-01",
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+  },
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.2,
+  },
+  "vars": {
+    "APP_ENV": "preview",
+  },
+  "env": {
+    "preview": {
+      "name": "ppbmr-website",
+      "workers_dev": true,
+      "vars": {
+        "APP_ENV": "preview",
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 0.2,
+      },
+    },
+    "production": {
+      "name": "ppbmr-website-prod",
+      "workers_dev": true,
+      "vars": {
+        "APP_ENV": "production",
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+      },
+      // Phase 2 (Workers Paid $5/bln): setelah custom domain siap, aktifkan routes & limits lalu set workers_dev: false
+      // "workers_dev": false,
+      // "routes": [{ "pattern": "domain-anda.id", "custom_domain": true }],
+      // "limits": { "cpu_ms": 30000 }
+    },
+  },
+}

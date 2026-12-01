@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { resolveMapsLink } from "@/lib/autofill.functions";
 import { parseMapsLink } from "@/lib/maps";
+import { executeResolveMaps, ResolveMapsInputSchema } from "@/lib/schemas/autofill";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +25,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
   const [mapsUrl, setMapsUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapsUrlError, setMapsUrlError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,25 +52,41 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
   async function detectCoords() {
     const raw = mapsUrl.trim();
     if (!raw) return;
-    const localPt = parseMapsLink(raw);
+
+    const validation = parseWithSchema(ResolveMapsInputSchema, { mapsUrl: raw });
+    if (!validation.ok) {
+      setMapsUrlError(validation.fieldErrors["mapsUrl"] ?? validation.message);
+      toast.error(validation.message);
+      return;
+    }
+
+    setMapsUrlError(null);
+    const localPt = parseMapsLink(validation.data.mapsUrl);
     if (localPt) {
       setCoords(localPt);
       toast.success("Koordinat Maps terdeteksi!");
       return;
     }
     setResolving(true);
-    try {
-      const res = await runResolveMaps({ data: { mapsUrl: raw } });
-      if (res.lat != null && res.lng != null) {
-        setCoords({ lat: res.lat, lng: res.lng });
-        toast.success("Koordinat Maps terdeteksi!");
-      } else {
-        toast.error("Koordinat tidak ditemukan di link tersebut.");
-      }
-    } catch {
-      toast.error("Gagal mengurai link Google Maps.");
-    } finally {
-      setResolving(false);
+    const result = await executeResolveMaps(
+      validation.data.mapsUrl,
+      (input) => runResolveMaps(input),
+      "Gagal mengurai link Google Maps.",
+    );
+    setResolving(false);
+
+    if (!result.ok) {
+      setMapsUrlError(result.fieldErrors["mapsUrl"] ?? result.message);
+      toast.error(result.message);
+      return;
+    }
+
+    const res = result.data;
+    if (res.lat != null && res.lng != null) {
+      setCoords({ lat: res.lat, lng: res.lng });
+      toast.success("Koordinat Maps terdeteksi!");
+    } else {
+      toast.error("Koordinat tidak ditemukan di link tersebut.");
     }
   }
 
@@ -269,7 +288,11 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                 <Input
                   id="app-maps"
                   value={mapsUrl}
-                  onChange={(e) => setMapsUrl(e.target.value)}
+                  aria-invalid={Boolean(mapsUrlError)}
+                  onChange={(e) => {
+                    setMapsUrlError(null);
+                    setMapsUrl(e.target.value);
+                  }}
                   placeholder="https://maps.app.goo.gl/..."
                   className="min-w-0 flex-1 min-h-11"
                 />
@@ -283,6 +306,11 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                   {resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Cek Titik"}
                 </Button>
               </div>
+              {mapsUrlError && (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {mapsUrlError}
+                </p>
+              )}
               {coords && (
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
                   Koordinat terdeteksi ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)})

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Route } from "@/routes/index";
@@ -123,6 +123,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 describe("Directory Index Filter & Search", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Pin Date to Sunday (Asia/Jakarta) so weekday-only schedules are deterministically closed.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00+07:00"));
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: {
@@ -133,6 +136,10 @@ describe("Directory Index Filter & Search", () => {
         }),
       },
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("renders unique filter controls without duplicates, filters search accurately, and allows disabling proximity sort", async () => {

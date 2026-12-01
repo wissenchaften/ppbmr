@@ -76,6 +76,8 @@ interface ProfileSectionsProps {
   detectedBusinessName: string | null;
   resolvingMaps: boolean;
   fillingAi: boolean;
+  fieldErrors?: { mapsUrl?: string | undefined; website?: string | undefined };
+  onClearFieldError?: (field: "mapsUrl" | "website") => void;
   onResolveMaps: (urlOverride?: string) => Promise<void>;
   onAutofill: (mode: "empty-only" | "overwrite") => Promise<void>;
 }
@@ -94,6 +96,8 @@ export function ProfileSections({
   detectedBusinessName,
   resolvingMaps,
   fillingAi,
+  fieldErrors,
+  onClearFieldError,
   onResolveMaps,
   onAutofill,
 }: ProfileSectionsProps) {
@@ -106,6 +110,8 @@ export function ProfileSections({
   const [copiedWaMessage, setCopiedWaMessage] = useState(false);
 
   const setField = <K extends keyof WorkshopFormState>(key: K, value: WorkshopFormState[K]) => {
+    if (key === "maps_url") onClearFieldError?.("mapsUrl");
+    if (key === "website") onClearFieldError?.("website");
     onChangeForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -293,6 +299,7 @@ export function ProfileSections({
                 id="ws-maps"
                 placeholder="https://maps.app.goo.gl/... atau link tempat Google Maps"
                 value={form.maps_url}
+                aria-invalid={Boolean(fieldErrors?.mapsUrl)}
                 onChange={(e) => setField("maps_url", e.target.value)}
                 onBlur={() => {
                   if (form.maps_url.trim() && form.maps_url !== (workshop.maps_url ?? "")) {
@@ -316,6 +323,11 @@ export function ProfileSections({
                 {resolvingMaps ? "Mengecek…" : "Cek Titik Lokasi"}
               </Button>
             </div>
+            {fieldErrors?.mapsUrl && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {fieldErrors.mapsUrl}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {parsedPoint ? (
@@ -582,9 +594,15 @@ export function ProfileSections({
                 id="ws-website"
                 placeholder="bengkelanda.com"
                 value={form.website}
+                aria-invalid={Boolean(fieldErrors?.website)}
                 onChange={(e) => setField("website", e.target.value)}
                 className="min-h-11"
               />
+              {fieldErrors?.website && (
+                <p role="alert" className="mt-1 text-xs font-medium text-destructive">
+                  {fieldErrors.website}
+                </p>
+              )}
             </div>
 
             <div>

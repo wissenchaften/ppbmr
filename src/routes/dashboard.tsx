@@ -24,6 +24,12 @@ import { useAuth } from "@/lib/auth";
 import { parseMapsLink } from "@/lib/maps";
 import { useServerFn } from "@tanstack/react-start";
 import { autofillFromMaps, resolveMapsLink } from "@/lib/autofill.functions";
+import {
+  AutofillInputSchema,
+  executeResolveMaps,
+  normalizeAutofillWebsiteInput,
+} from "@/lib/schemas/autofill";
+import { extractErrorMessage, parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import {
@@ -189,6 +195,10 @@ function Dashboard() {
   const [detectedBusinessName, setDetectedBusinessName] = useState<string | null>(null);
   const [resolvingMaps, setResolvingMaps] = useState(false);
   const [fillingAi, setFillingAi] = useState(false);
+  const [autofillFieldErrors, setAutofillFieldErrors] = useState<{
+    mapsUrl?: string | undefined;
+    website?: string | undefined;
+  }>({});
 
   const [isArticleDirty, setIsArticleDirty] = useState(false);
   const [externalEditArticle, setExternalEditArticle] = useState<Tables<"articles"> | null>(null);
@@ -262,29 +272,40 @@ function Dashboard() {
       const target = (urlOverride ?? form.maps_url).trim();
       if (!target) return;
       setResolvingMaps(true);
-      try {
-        const res = await runResolveMaps({ data: { mapsUrl: target } });
-        if (res.resolvedUrl) setResolvedUrl(res.resolvedUrl);
-        if (res.placeName) {
-          setDetectedBusinessName(res.placeName);
-          setForm((prev) => ({
-            ...prev,
-            name: prev.name.trim() ? prev.name : (res.placeName ?? prev.name),
-          }));
-        }
-        if (res.lat != null && res.lng != null) {
-          toast.success(
-            res.placeName
-              ? `Titik "${res.placeName}" terdeteksi!`
-              : "Titik koordinat berhasil dideteksi!",
-          );
-        } else {
-          toast.info("Link diperiksa, namun koordinat belum ditemukan.");
-        }
-      } catch {
-        toast.error("Gagal memeriksa link Google Maps.");
-      } finally {
-        setResolvingMaps(false);
+      const result = await executeResolveMaps(
+        target,
+        (input) => runResolveMaps(input),
+        "Gagal memeriksa link Google Maps.",
+      );
+      setResolvingMaps(false);
+
+      if (!result.ok) {
+        setAutofillFieldErrors((prev) => ({
+          ...prev,
+          mapsUrl: result.fieldErrors["mapsUrl"] ?? result.message,
+        }));
+        toast.error(result.message);
+        return;
+      }
+
+      setAutofillFieldErrors((prev) => ({ ...prev, mapsUrl: undefined }));
+      const res = result.data;
+      if (res.resolvedUrl) setResolvedUrl(res.resolvedUrl);
+      if (res.placeName) {
+        setDetectedBusinessName(res.placeName);
+        setForm((prev) => ({
+          ...prev,
+          name: prev.name.trim() ? prev.name : (res.placeName ?? prev.name),
+        }));
+      }
+      if (res.lat != null && res.lng != null) {
+        toast.success(
+          res.placeName
+            ? `Titik "${res.placeName}" terdeteksi!`
+            : "Titik koordinat berhasil dideteksi!",
+        );
+      } else {
+        toast.info("Link diperiksa, namun koordinat belum ditemukan.");
       }
     },
     [form.maps_url, runResolveMaps],
@@ -292,61 +313,71 @@ function Dashboard() {
 
   const handleAutofill = useCallback(
     async (mode: "empty-only" | "overwrite") => {
+      const validation = parseWithSchema(AutofillInputSchema, {
+        mapsUrl: form.maps_url,
+        website: normalizeAutofillWebsiteInput(form.website),
+      });
+      if (!validation.ok) {
+        setAutofillFieldErrors({
+          mapsUrl: validation.fieldErrors["mapsUrl"],
+          website: validation.fieldErrors["website"],
+        });
+        toast.error(validation.message);
+        return;
+      }
+
+      setAutofillFieldErrors({});
       setFillingAi(true);
       try {
-        const r = await runAutofill({
-          data: { mapsUrl: form.maps_url.trim(), website: form.website.trim() || undefined },
-        });
-        const s = (k: string) => (typeof r[k] === "string" && (r[k] as string).trim()) || "";
-        const a = (k: string) => (Array.isArray(r[k]) ? (r[k] as string[]) : []);
-        setResolvedUrl(s("resolvedUrl"));
+        const result = await runAutofill({ data: validation.data });
+        setResolvedUrl(result.resolvedUrl ?? "");
 
-        setForm((p) => {
-          const pickStr = (key: string, current: string) => {
-            const val = s(key);
+        setForm((prev) => {
+          const pickText = (incoming: string | undefined, current: string) => {
+            const val = incoming?.trim() ?? "";
             if (!val) return current;
             if (mode === "empty-only" && current.trim()) return current;
             return val;
           };
-          const pickArr = (key: string, current: string[]) => {
-            const val = a(key);
+          const pickList = (incoming: string[] | undefined, current: string[]) => {
+            const val = incoming ?? [];
             if (val.length === 0) return current;
             if (mode === "empty-only" && current.length > 0) return current;
             return val;
           };
 
           return {
-            ...p,
-            name: pickStr("name", p.name),
-            address: pickStr("address", p.address),
-            phone: pickStr("phone", p.phone),
-            hours: pickStr("hours", p.hours),
-            services: pickArr("services", p.services),
-            benefits: pickArr("benefits", p.benefits),
-            organization_profile: pickStr("organization_profile", p.organization_profile),
-            description: pickStr("description", p.description),
-            profile_article: pickStr("profile_article", p.profile_article),
-            promo_title: pickStr("promo_title", p.promo_title),
-            promo_text: pickStr("promo_text", p.promo_text),
-            website: pickStr("website", p.website),
-            instagram: pickStr("instagram", p.instagram),
-            facebook: pickStr("facebook", p.facebook),
-            youtube: pickStr("youtube", p.youtube),
-            tiktok: pickStr("tiktok", p.tiktok),
-            whatsapp: pickStr("whatsapp", p.whatsapp),
+            ...prev,
+            name: pickText(result.name, prev.name),
+            address: pickText(result.address, prev.address),
+            phone: pickText(result.phone, prev.phone),
+            hours: pickText(result.hours, prev.hours),
+            services: pickList(result.services, prev.services),
+            benefits: pickList(result.benefits, prev.benefits),
+            organization_profile: pickText(result.organization_profile, prev.organization_profile),
+            description: pickText(result.description, prev.description),
+            profile_article: pickText(result.profile_article, prev.profile_article),
+            promo_title: pickText(result.promo_title, prev.promo_title),
+            promo_text: pickText(result.promo_text, prev.promo_text),
+            website: pickText(result.website, prev.website),
+            instagram: pickText(result.instagram, prev.instagram),
+            facebook: pickText(result.facebook, prev.facebook),
+            youtube: pickText(result.youtube, prev.youtube),
+            tiktok: pickText(result.tiktok, prev.tiktok),
+            whatsapp: pickText(result.whatsapp, prev.whatsapp),
           };
         });
 
-        if (s("promo_title") || s("promo_text")) {
+        if (result.promo_title?.trim() || result.promo_text?.trim()) {
           setIsPromoActive(true);
         }
         toast.success(
-          s("website")
+          result.website?.trim()
             ? "Data berhasil diambil dari Google Maps & website bengkel."
             : "Data berhasil diambil dari Google Maps.",
         );
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Gagal mengambil data otomatis.");
+        toast.error(extractErrorMessage(e, "Gagal mengambil data otomatis."));
       } finally {
         setFillingAi(false);
       }
@@ -802,6 +833,10 @@ function Dashboard() {
                 detectedBusinessName={detectedBusinessName}
                 resolvingMaps={resolvingMaps}
                 fillingAi={fillingAi}
+                fieldErrors={autofillFieldErrors}
+                onClearFieldError={(field) =>
+                  setAutofillFieldErrors((prev) => ({ ...prev, [field]: undefined }))
+                }
                 onResolveMaps={handleResolveMaps}
                 onAutofill={handleAutofill}
               />

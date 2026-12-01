@@ -99,6 +99,13 @@
       "when": 1791538000000,
       "tag": "0013_production_rls_and_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791539000000,
+      "tag": "0014_cascade_delete_workshop_applications",
+      "breakpoints": true
     }
   ]
 }

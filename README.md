@@ -6,13 +6,14 @@ Aplikasi web direktori resmi bengkel mobil anggota **PPBMR (Paguyuban Pengusaha 
 
 ## Indeks Dokumentasi
 
-| Dokumen                                                  | Target Pembaca                 | Isi Utama                                                                                                     |
-| :------------------------------------------------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| [Dokumentasi Lengkap Fitur](docs/DOKUMENTASI_FITUR.md)   | Pengembang & Tim Teknis        | Arsitektur, tech stack, peta route, rincian seluruh fitur, skema database, RLS/trigger, dan pengujian         |
-| [Audit & Roadmap Admin](docs/AUDIT_PENGELOLAAN_ADMIN.md) | Pengembang & Pengurus Inti     | Analisis kekurangan pengelolaan admin (P0–P3), celah keamanan RLS/Storage, dan roadmap perbaikan              |
-| [Panduan Pengguna & Pelanggan](docs/PANDUAN_USER.md)     | Pengunjung / Pemilik Kendaraan | Cara mencari bengkel, mode terdekat GPS, klaim promo WhatsApp, baca artikel, dan FAQ                          |
-| [Panduan Pemilik Bengkel](docs/PANDUAN_OWNER_BENGKEL.md) | Pemilik / Anggota Bengkel      | Onboarding akun, kelola profil & AI Autofill Maps, upload logo, promo, tulis artikel, pedoman konten, dan FAQ |
-| [SOP Admin & Pengurus](docs/SOP_ADMIN.md)                | Admin / Pengurus PPBMR         | KPI, SOP moderasi artikel, manajemen kategori, penugasan pemilik bengkel, dan eskalasi teknis                 |
+| Dokumen                                                                | Target Pembaca                 | Isi Utama                                                                                                     |
+| :--------------------------------------------------------------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| [Dokumentasi Lengkap Fitur](docs/DOKUMENTASI_FITUR.md)                 | Pengembang & Tim Teknis        | Arsitektur, tech stack, peta route, rincian seluruh fitur, skema database, RLS/trigger, dan pengujian         |
+| [Audit & Roadmap Admin](docs/AUDIT_PENGELOLAAN_ADMIN.md)               | Pengembang & Pengurus Inti     | Analisis kekurangan pengelolaan admin (P0–P3), celah keamanan RLS/Storage, dan roadmap perbaikan              |
+| [Panduan Pengguna & Pelanggan](docs/PANDUAN_USER.md)                   | Pengunjung / Pemilik Kendaraan | Cara mencari bengkel, mode terdekat GPS, klaim promo WhatsApp, baca artikel, dan FAQ                          |
+| [Panduan Pemilik Bengkel](docs/PANDUAN_OWNER_BENGKEL.md)               | Pemilik / Anggota Bengkel      | Onboarding akun, kelola profil & AI Autofill Maps, upload logo, promo, tulis artikel, pedoman konten, dan FAQ |
+| [SOP Admin & Pengurus](docs/SOP_ADMIN.md)                              | Admin / Pengurus PPBMR         | KPI, SOP moderasi artikel, manajemen kategori, penugasan pemilik bengkel, dan eskalasi teknis                 |
+| [Deployment Cloudflare Workers](docs/DEPLOYMENT_CLOUDFLARE_WORKERS.md) | Pengembang & DevOps            | PRD & panduan 2 fase deployment Cloudflare Workers (Free Preview → Paid \$5 Production)                       |
 
 ---
 
@@ -46,10 +47,10 @@ npm run preview
 
 ## Catatan Finalisasi & Deployment Produksi (Non-Lovable)
 
-1. **Target Platform Deployment (Belum Ditentukan)**:
-   - Build saat ini menggunakan Nitro preset `cloudflare-module` (bawaan `@lovable.dev/vite-tanstack-config`).
-   - Jika deploy ke **Cloudflare Workers / Pages**, jalankan `npm run build` lalu deploy folder `.output` memakai `wrangler` (tambahkan `wrangler.toml` bila diperlukan).
-   - Jika deploy ke **Node.js / VPS / Docker** atau **Vercel**, sesuaikan konfigurasi preset Nitro di `vite.config.ts` (`nitro: { preset: "node-server" }` atau `"vercel"`).
+1. **Target Platform Deployment (Cloudflare Workers)**:
+   - Konfigurasi deployment dikelola di `wrangler.jsonc` (`ppbmr-website` untuk Preview Free Tier dan `env.production` untuk Workers Paid \$5).
+   - Panduan lengkap Phase 1 (Preview via Wrangler CLI) dan Phase 2 (Upgrade Paid \$5 + Custom Domain) tersedia di [Panduan Deployment Cloudflare Workers](docs/DEPLOYMENT_CLOUDFLARE_WORKERS.md).
+   - Perintah cepat: `npx wrangler login` → `npx wrangler secret put SUPABASE_URL --env preview` & `SUPABASE_PUBLISHABLE_KEY --env preview` → `npm run deploy:preview`.
 2. **Konfigurasi Google OAuth (Supabase Auth)**:
    - Autentikasi Google telah dimigrasikan ke `supabase.auth.signInWithOAuth({ provider: "google" })` di `src/routes/auth.tsx`.
    - Di Dashboard Supabase → **Authentication → Providers → Google**, aktifkan provider Google dengan Client ID & Client Secret dari Google Cloud Console.

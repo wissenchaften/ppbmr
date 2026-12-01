@@ -17,6 +17,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { resolveMapsLink } from "@/lib/autofill.functions";
 import { parseMapsLink } from "@/lib/maps";
+import { executeResolveMaps, ResolveMapsInputSchema } from "@/lib/schemas/autofill";
+import { parseWithSchema } from "@/lib/schemas/common";
 import {
   ADMIN_PAGE_SIZE,
   buildWorkshopsCsv,
@@ -160,6 +162,7 @@ function WorkshopDirectory() {
   const [form, setForm] = useState<WorkshopFormState>(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [resolvingMaps, setResolvingMaps] = useState(false);
+  const [mapsUrlError, setMapsUrlError] = useState<string | null>(null);
   const [workshopToDelete, setWorkshopToDelete] = useState<Tables<"workshops"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -232,6 +235,13 @@ function WorkshopDirectory() {
     qc.invalidateQueries({ queryKey: ["admin-workshops"] });
     qc.invalidateQueries({ queryKey: ["admin-kpi-stats"] });
     qc.invalidateQueries({ queryKey: ["workshops"] });
+    qc.invalidateQueries({ queryKey: ["admin-workshop-applications"] });
+    qc.invalidateQueries({ queryKey: ["admin-workshop-applications-pending-count"] });
+    qc.invalidateQueries({ queryKey: ["admin-overview-pending-apps"] });
+    qc.invalidateQueries({ queryKey: ["admin-access-workshops"] });
+    qc.invalidateQueries({ queryKey: ["admin-audit-logs"] });
+    qc.invalidateQueries({ queryKey: ["my-workshop-applications"] });
+    qc.invalidateQueries({ queryKey: ["my-workshops"] });
   }
 
   function handleExportCsv() {
@@ -251,6 +261,7 @@ function WorkshopDirectory() {
   function openCreate() {
     setEditing(null);
     setSlugTouched(false);
+    setMapsUrlError(null);
     setForm(EMPTY_FORM);
     setIsDialogOpen(true);
   }
@@ -258,6 +269,7 @@ function WorkshopDirectory() {
   function openEdit(w: Tables<"workshops">) {
     setEditing(w);
     setSlugTouched(true);
+    setMapsUrlError(null);
     setForm({
       name: w.name,
       slug: w.slug,
@@ -281,7 +293,15 @@ function WorkshopDirectory() {
     const raw = form.maps_url.trim();
     if (!raw) return;
 
-    const localPt = parseMapsLink(raw);
+    const validation = parseWithSchema(ResolveMapsInputSchema, { mapsUrl: raw });
+    if (!validation.ok) {
+      setMapsUrlError(validation.fieldErrors["mapsUrl"] ?? validation.message);
+      toast.error(validation.message);
+      return;
+    }
+
+    setMapsUrlError(null);
+    const localPt = parseMapsLink(validation.data.mapsUrl);
     if (localPt) {
       setForm((prev) => ({ ...prev, lat: String(localPt.lat), lng: String(localPt.lng) }));
       toast.success("Koordinat berhasil dideteksi dari tautan Maps.");
@@ -289,23 +309,30 @@ function WorkshopDirectory() {
     }
 
     setResolvingMaps(true);
-    try {
-      const res = await runResolveMaps({ data: { mapsUrl: raw } });
-      if (res.lat != null && res.lng != null) {
-        setForm((prev) => ({
-          ...prev,
-          lat: String(res.lat),
-          lng: String(res.lng),
-          name: prev.name.trim() ? prev.name : (res.placeName ?? prev.name),
-        }));
-        toast.success("Koordinat titik bengkel berhasil dideteksi.");
-      } else {
-        toast.error("Koordinat tidak ditemukan pada tautan Maps tersebut.");
-      }
-    } catch {
-      toast.error("Gagal mengurai tautan Maps.");
-    } finally {
-      setResolvingMaps(false);
+    const result = await executeResolveMaps(
+      validation.data.mapsUrl,
+      (input) => runResolveMaps(input),
+      "Gagal mengurai tautan Maps.",
+    );
+    setResolvingMaps(false);
+
+    if (!result.ok) {
+      setMapsUrlError(result.fieldErrors["mapsUrl"] ?? result.message);
+      toast.error(result.message);
+      return;
+    }
+
+    const res = result.data;
+    if (res.lat != null && res.lng != null) {
+      setForm((prev) => ({
+        ...prev,
+        lat: String(res.lat),
+        lng: String(res.lng),
+        name: prev.name.trim() ? prev.name : (res.placeName ?? prev.name),
+      }));
+      toast.success("Koordinat titik bengkel berhasil dideteksi.");
+    } else {
+      toast.error("Koordinat tidak ditemukan pada tautan Maps tersebut.");
     }
   }
 
@@ -831,7 +858,11 @@ function WorkshopDirectory() {
                   <Input
                     id="ws-maps-url"
                     value={form.maps_url}
-                    onChange={(e) => setForm((prev) => ({ ...prev, maps_url: e.target.value }))}
+                    aria-invalid={Boolean(mapsUrlError)}
+                    onChange={(e) => {
+                      setMapsUrlError(null);
+                      setForm((prev) => ({ ...prev, maps_url: e.target.value }));
+                    }}
                     placeholder="https://maps.app.goo.gl/..."
                     className="text-xs flex-1"
                   />
@@ -851,6 +882,11 @@ function WorkshopDirectory() {
                     Deteksi Titik
                   </Button>
                 </div>
+                {mapsUrlError && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {mapsUrlError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -984,9 +1020,9 @@ function WorkshopDirectory() {
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Bengkel Permanen?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bengkel &quot;{workshopToDelete?.name}&quot; beserta seluruh artikel yang terhubung
-              akan dihapus secara permanen. Jika hanya ingin menyembunyikan sementara, gunakan
-              sakelar Nonaktif.
+              Bengkel &quot;{workshopToDelete?.name}&quot; beserta seluruh artikel dan riwayat
+              pengajuan yang terhubung akan dihapus secara permanen. Jika hanya ingin menyembunyikan
+              sementara, gunakan sakelar Nonaktif.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
