@@ -93,10 +93,13 @@ describe("ArticlesSearchSchema & AuthSearchSchema", () => {
     });
   });
 
-  it("validates auth mode and falls back to undefined on unknown mode", () => {
+  it("validates auth mode and verified flag with safe fallbacks", () => {
     expect(AuthSearchSchema.parse({ mode: "up" })).toEqual({ mode: "up" });
     expect(AuthSearchSchema.parse({ mode: "reset" })).toEqual({ mode: "reset" });
     expect(AuthSearchSchema.parse({ mode: "evil" })).toEqual({ mode: undefined });
+    expect(AuthSearchSchema.parse({ verified: "1" })).toEqual({ verified: true });
+    expect(AuthSearchSchema.parse({ verified: true })).toEqual({ verified: true });
+    expect(AuthSearchSchema.parse({ verified: "invalid" })).toEqual({ verified: undefined });
   });
 });
 

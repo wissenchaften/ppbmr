@@ -6,6 +6,8 @@ export type AuthState = {
   loading: boolean;
   isAdmin: boolean;
   isMember: boolean;
+  passwordRecovery: boolean;
+  clearPasswordRecovery: () => void;
   refresh: () => Promise<void>;
 };
 
@@ -14,6 +16,8 @@ export const AuthContext = createContext<AuthState>({
   loading: true,
   isAdmin: false,
   isMember: false,
+  passwordRecovery: false,
+  clearPasswordRecovery: () => {},
   refresh: async () => {},
 });
 

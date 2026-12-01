@@ -98,6 +98,11 @@ export const ArticlesSearchSchema = z.object({
 
 export const AuthSearchSchema = z.object({
   mode: z.enum(["in", "up", "forgot", "reset"]).optional().catch(undefined),
+  verified: z
+    .union([z.literal("1"), z.literal(1), z.literal("true"), z.literal(true)])
+    .transform(() => true as const)
+    .optional()
+    .catch(undefined),
 });
 
 export const ArticleIdParamSchema = UuidSchema;

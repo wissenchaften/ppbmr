@@ -8,6 +8,10 @@ Direktori resmi bengkel anggota Perkumpulan Pengusaha Bengkel Mobil Resmi (PPBMR
 Usaha bengkel mobil yang terdaftar dalam direktori, memiliki lokasi peta terverifikasi, profil layanan, kontak, serta status aktif publik.
 _Avoid_: Toko, cabang, garage
 
+**Pengguna**:
+Akun terautentikasi di portal yang tidak memiliki peran Admin maupun penugasan sebagai Pemilik Bengkel.
+_Avoid_: User biasa, member biasa, akun umum
+
 **Pemilik Bengkel**:
 Anggota terautentikasi yang ditugaskan oleh Admin untuk mengelola profil dan artikel milik satu atau lebih Bengkel.
 _Avoid_: Admin bengkel, pengelola cabang

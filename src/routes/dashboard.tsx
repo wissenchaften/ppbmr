@@ -21,6 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth";
+import { getAccountRole, getUserAuthProviders } from "@/lib/auth-helpers";
 import { parseMapsLink } from "@/lib/maps";
 import { useServerFn } from "@tanstack/react-start";
 import { autofillFromMaps, resolveMapsLink } from "@/lib/autofill.functions";
@@ -541,7 +542,38 @@ function Dashboard() {
     );
   }
 
+  const accountRole = getAccountRole(isAdmin, mine.length > 0);
+  const authProviders = getUserAuthProviders(session.user);
+
   if (mine.length === 0) {
+    if (section === "account") {
+      return (
+        <div className="mx-auto max-w-3xl space-y-5 px-3 py-6 sm:px-4 sm:py-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-xl sm:text-2xl font-black text-foreground">Akun & Keamanan</h1>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                navigate({
+                  search: () => ({ section: "overview" }),
+                  replace: true,
+                })
+              }
+              className="min-h-11 text-xs font-bold"
+            >
+              Kembali ke Pengajuan Bengkel
+            </Button>
+          </div>
+          <AccountPasswordSection
+            userEmail={session.user.email ?? ""}
+            roleLabel={accountRole.label}
+            roleKey={accountRole.key}
+            authProviders={authProviders}
+          />
+        </div>
+      );
+    }
     return <WorkshopApplicationPanel uid={uid!} userEmail={session.user.email ?? ""} />;
   }
 
@@ -593,8 +625,6 @@ function Dashboard() {
       icon: KeyRound,
     },
   ];
-
-  const roleLabel = isAdmin ? "Admin PPBMR" : "Pemilik Bengkel";
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6 px-3 py-4 sm:px-4 sm:py-6 md:py-8">
@@ -893,7 +923,12 @@ function Dashboard() {
           )}
 
           {section === "account" && (
-            <AccountPasswordSection userEmail={session.user.email ?? ""} roleLabel={roleLabel} />
+            <AccountPasswordSection
+              userEmail={session.user.email ?? ""}
+              roleLabel={accountRole.label}
+              roleKey={accountRole.key}
+              authProviders={authProviders}
+            />
           )}
         </main>
       </div>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
+import { getAccountRole } from "@/lib/auth-helpers";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,7 @@ import {
   ChevronDown,
   PenSquare,
   AlertTriangle,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -63,7 +65,7 @@ export function SiteHeader() {
 
   const userEmail = session?.user?.email ?? "";
   const userInitial = userEmail ? userEmail.charAt(0).toUpperCase() : "U";
-  const roleLabel = isAdmin ? "Admin PPBMR" : isMember ? "Pemilik Bengkel" : "Pengguna";
+  const roleLabel = getAccountRole(isAdmin, isMember).label;
 
   const linkClass =
     "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground transition-all hover:bg-muted/70 hover:text-foreground";
@@ -192,6 +194,13 @@ export function SiteHeader() {
                     </Badge>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+
+                  <DropdownMenuItem asChild>
+                    <Link to="/akun" className="cursor-pointer gap-2 text-xs font-semibold">
+                      <KeyRound className="h-3.5 w-3.5 text-primary" />
+                      <span>Akun & Kata Sandi</span>
+                    </Link>
+                  </DropdownMenuItem>
 
                   {isMember && (
                     <>
@@ -336,6 +345,18 @@ export function SiteHeader() {
                       <FileText className="h-4 w-4 text-primary" />
                       <span>Artikel & Edukasi</span>
                     </Link>
+
+                    {session && (
+                      <Link
+                        to="/akun"
+                        className={mobileLinkClass}
+                        activeProps={mobileActiveClass}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                      >
+                        <KeyRound className="h-4 w-4 text-primary" />
+                        <span>Akun & Kata Sandi</span>
+                      </Link>
+                    )}
 
                     {isMember && (
                       <>
