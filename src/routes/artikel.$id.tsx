@@ -7,12 +7,15 @@ import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { MarkdownView } from "@/components/MarkdownView";
 import { trackEvent } from "@/lib/analytics";
 import { stripMarkdownExcerpt } from "@/lib/index-helpers";
+import { ArticleIdParamSchema } from "@/lib/schemas/routes";
 
 async function fetchArticleById(id: string) {
+  const parsed = ArticleIdParamSchema.safeParse(id);
+  if (!parsed.success) return null;
   const { data, error } = await supabase
     .from("articles")
     .select("*,workshops(name,slug,logo_url),article_categories(name,slug)")
-    .eq("id", id)
+    .eq("id", parsed.data)
     .maybeSingle();
   if (error) throw error;
   return data;
@@ -20,10 +23,14 @@ async function fetchArticleById(id: string) {
 
 export const Route = createFileRoute("/artikel/$id")({
   loader: async ({ context, params }) => {
+    const parsed = ArticleIdParamSchema.safeParse(params.id);
+    if (!parsed.success) {
+      return { article: null };
+    }
     try {
       const article = await context.queryClient.ensureQueryData({
-        queryKey: ["article", params.id, undefined],
-        queryFn: () => fetchArticleById(params.id),
+        queryKey: ["article", parsed.data, undefined],
+        queryFn: () => fetchArticleById(parsed.data),
       });
       return { article };
     } catch {
@@ -55,10 +62,11 @@ export const Route = createFileRoute("/artikel/$id")({
 
 function ArticlePage() {
   const { id } = Route.useParams();
+  const parsedId = ArticleIdParamSchema.safeParse(id);
   const { session, loading } = useAuth();
   const { data: a, isLoading } = useQuery({
     queryKey: ["article", id, session?.user.id],
-    enabled: !loading,
+    enabled: !loading && parsedId.success,
     queryFn: () => fetchArticleById(id),
   });
 

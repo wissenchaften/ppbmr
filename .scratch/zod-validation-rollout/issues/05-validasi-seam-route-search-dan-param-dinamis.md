@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Fondasi Modul Validasi & Primitif Domain
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Empat route (`admin`, `artikel`, `auth`, `dashboard`) memakai schema search Zod dengan `.catch(...)` per field sehingga parameter URL yang dimodifikasi manual atau korup selalu fallback ke nilai aman tanpa melempar `SearchParamError`.
-- [ ] Schema search dasbor menjaga kompatibilitas mundur tautan lama (`tab=profile`, `tab=articles`) sekaligus mendukung sub-tab daftar dan tulis **Artikel** secara utuh, sementara schema search admin menyatukan validasi `tab` dan `sub` per tab.
-- [ ] Filter direktori halaman utama tetap berada pada state lokal (tidak dipindahkan ke search params URL).
-- [ ] Halaman detail **Artikel** memvalidasi parameter ID sebagai UUID dan halaman detail **Bengkel** memvalidasi format slug sebelum menjalankan query ke Supabase; parameter tidak valid langsung menghasilkan data null (state tidak ditemukan) tanpa mengirim query cacat ke database.
-- [ ] Uji unit schema pencarian route dan validator param dinamis (termasuk input korup dan legacy link) lolos, dan `npm run check` bersih.
+- [x] Empat route (`admin`, `artikel`, `auth`, `dashboard`) memakai schema search Zod dengan `.catch(...)` per field sehingga parameter URL yang dimodifikasi manual atau korup selalu fallback ke nilai aman tanpa melempar `SearchParamError`.
+- [x] Schema search dasbor menjaga kompatibilitas mundur tautan lama (`tab=profile`, `tab=articles`) sekaligus mendukung sub-tab daftar dan tulis **Artikel** secara utuh, sementara schema search admin menyatukan validasi `tab` dan `sub` per tab.
+- [x] Filter direktori halaman utama tetap berada pada state lokal (tidak dipindahkan ke search params URL).
+- [x] Halaman detail **Artikel** memvalidasi parameter ID sebagai UUID dan halaman detail **Bengkel** memvalidasi format slug sebelum menjalankan query ke Supabase; parameter tidak valid langsung menghasilkan data null (state tidak ditemukan) tanpa mengirim query cacat ke database.
+- [x] Uji unit schema pencarian route dan validator param dinamis (termasuk input korup dan legacy link) lolos, dan `npm run check` bersih.

@@ -1,15 +1,64 @@
 import { supabase } from "@/integrations/supabase/client";
+import {
+  ALLOWED_IMAGE_EXTENSIONS,
+  ALLOWED_IMAGE_MIME_TYPES,
+  DeleteArticleCoverUrlSchema,
+} from "@/lib/schemas/admin";
+import { UuidSchema } from "@/lib/schemas/common";
 import { compressImage } from "./imageCompression";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_LOGO_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
 
 export interface UploadResult {
   url?: string;
   error?: string;
   originalSize?: number;
   compressedSize?: number;
+}
+
+function validateImageUpload({
+  file,
+  ownerId,
+  emptyOwnerMsg,
+  invalidOwnerMsg,
+  invalidMimeMsg,
+  maxBytes,
+  oversizeMsg,
+}: {
+  file: File;
+  ownerId: string;
+  emptyOwnerMsg: string;
+  invalidOwnerMsg: string;
+  invalidMimeMsg: string;
+  maxBytes: number;
+  oversizeMsg: string;
+}): { ok: true; ownerUuid: string; ext: string } | { ok: false; error: string } {
+  if (!ownerId.trim()) return { ok: false, error: emptyOwnerMsg };
+  if (!file) return { ok: false, error: "File tidak ditemukan." };
+
+  if (!(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
+    return { ok: false, error: invalidMimeMsg };
+  }
+
+  if (file.size > maxBytes) {
+    return { ok: false, error: oversizeMsg };
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!(ALLOWED_IMAGE_EXTENSIONS as readonly string[]).includes(ext)) {
+    return {
+      ok: false,
+      error: "Ekstensi file tidak didukung. Gunakan .jpg, .jpeg, .png, atau .webp.",
+    };
+  }
+
+  const parsedUuid = UuidSchema.safeParse(ownerId);
+  if (!parsedUuid.success) {
+    return { ok: false, error: invalidOwnerMsg };
+  }
+
+  return { ok: true, ownerUuid: parsedUuid.data, ext };
 }
 
 /**
@@ -20,32 +69,24 @@ export interface UploadResult {
  * @returns UploadResult containing either the public URL or an error message
  */
 export async function uploadArticleCover(file: File, userId: string): Promise<UploadResult> {
-  if (!userId.trim()) {
-    return { error: "ID pengguna tidak ditemukan." };
+  const checked = validateImageUpload({
+    file,
+    ownerId: userId,
+    emptyOwnerMsg: "ID pengguna tidak ditemukan.",
+    invalidOwnerMsg: "ID pengguna tidak valid.",
+    invalidMimeMsg: "Format file tidak didukung. Harap unggah gambar JPG, PNG, atau WebP.",
+    maxBytes: MAX_FILE_SIZE,
+    oversizeMsg: "Ukuran gambar terlalu besar. Maksimal ukuran file adalah 5MB.",
+  });
+  if (!checked.ok) {
+    return { error: checked.error };
   }
 
-  if (!file) {
-    return { error: "File tidak ditemukan." };
-  }
-
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    return {
-      error: "Format file tidak didukung. Harap unggah gambar JPG, PNG, atau WebP.",
-    };
-  }
-
-  if (file.size > MAX_FILE_SIZE) {
-    return {
-      error: "Ukuran gambar terlalu besar. Maksimal ukuran file adalah 5MB.",
-    };
-  }
-
-  const fileExt = file.name.split(".").pop()?.toLowerCase() || "jpg";
   const uniqueId =
     typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
       : Math.random().toString(36).substring(2, 15);
-  const filePath = `${userId}/${Date.now()}-${uniqueId}.${fileExt}`;
+  const filePath = `${checked.ownerUuid}/${Date.now()}-${uniqueId}.${checked.ext}`;
 
   try {
     const { error: uploadError } = await supabase.storage
@@ -75,16 +116,10 @@ export async function uploadArticleCover(file: File, userId: string): Promise<Up
  * @returns boolean indicating success
  */
 export async function deleteArticleCover(coverUrl: string): Promise<boolean> {
-  if (!coverUrl) return false;
+  const parsedPath = DeleteArticleCoverUrlSchema.safeParse(coverUrl);
+  if (!parsedPath.success) return false;
   try {
-    const marker = "/article-covers/";
-    const idx = coverUrl.indexOf(marker);
-    if (idx === -1) return false;
-    const rawPath = coverUrl.substring(idx + marker.length).split("?")[0];
-    const filePath = decodeURIComponent(rawPath || "");
-    if (!filePath) return false;
-
-    const { error } = await supabase.storage.from("article-covers").remove([filePath]);
+    const { error } = await supabase.storage.from("article-covers").remove([parsedPath.data]);
     return !error;
   } catch {
     return false;
@@ -105,24 +140,20 @@ export async function uploadWorkshopLogo(
   workshopId: string,
   _userId?: string,
 ): Promise<UploadResult> {
-  if (!workshopId.trim()) {
-    return { error: "ID bengkel tidak ditemukan." };
-  }
-
   if (!file) {
     return { error: "File logo tidak ditemukan." };
   }
-
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    return {
-      error: "Format file tidak didukung. Harap unggah logo bertipe JPG, PNG, atau WebP.",
-    };
-  }
-
-  if (file.size > MAX_LOGO_FILE_SIZE) {
-    return {
-      error: "Ukuran file logo terlalu besar. Maksimal ukuran file adalah 2MB.",
-    };
+  const checked = validateImageUpload({
+    file,
+    ownerId: workshopId,
+    emptyOwnerMsg: "ID bengkel tidak ditemukan.",
+    invalidOwnerMsg: "ID bengkel tidak valid.",
+    invalidMimeMsg: "Format file tidak didukung. Harap unggah logo bertipe JPG, PNG, atau WebP.",
+    maxBytes: MAX_LOGO_FILE_SIZE,
+    oversizeMsg: "Ukuran file logo terlalu besar. Maksimal ukuran file adalah 2MB.",
+  });
+  if (!checked.ok) {
+    return { error: checked.error };
   }
 
   try {
@@ -139,7 +170,7 @@ export async function uploadWorkshopLogo(
       typeof crypto !== "undefined" && crypto.randomUUID
         ? crypto.randomUUID()
         : Math.random().toString(36).substring(2, 15);
-    const filePath = `${workshopId}/${Date.now()}-${uniqueId}.webp`;
+    const filePath = `${checked.ownerUuid}/${Date.now()}-${uniqueId}.webp`;
 
     const { error: uploadError } = await supabase.storage
       .from("workshop-logos")

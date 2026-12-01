@@ -2,15 +2,25 @@ import { describe, it, expect } from "vitest";
 import { deleteArticleCover, uploadArticleCover, uploadWorkshopLogo } from "@/lib/storage";
 
 describe("storage helpers", () => {
-  it("returns false for empty or invalid URL in deleteArticleCover", async () => {
+  it("returns false for empty, unsafe, or non-storage URL in deleteArticleCover", async () => {
     expect(await deleteArticleCover("")).toBe(false);
     expect(await deleteArticleCover("https://example.com/some-image.jpg")).toBe(false);
+    expect(await deleteArticleCover("javascript:alert(1)//article-covers/u1/a.png")).toBe(false);
+    expect(await deleteArticleCover("http://localhost/article-covers/u1/a.png")).toBe(false);
   });
 
-  it("rejects article cover upload when userId is missing or file is invalid", async () => {
+  it("rejects article cover upload when userId is missing/non-UUID, extension not whitelisted, or file is invalid", async () => {
     const validFile = new File(["img"], "cover.png", { type: "image/png" });
     expect(await uploadArticleCover(validFile, "")).toEqual({
       error: "ID pengguna tidak ditemukan.",
+    });
+    expect(await uploadArticleCover(validFile, "not-a-uuid")).toEqual({
+      error: "ID pengguna tidak valid.",
+    });
+
+    const badExt = new File(["img"], "cover.svg", { type: "image/png" });
+    expect(await uploadArticleCover(badExt, "550e8400-e29b-41d4-a716-446655440001")).toEqual({
+      error: "Ekstensi file tidak didukung. Gunakan .jpg, .jpeg, .png, atau .webp.",
     });
 
     const invalidType = new File(["txt"], "doc.txt", { type: "text/plain" });
@@ -26,10 +36,18 @@ describe("storage helpers", () => {
     });
   });
 
-  it("rejects workshop logo upload when workshopId is missing or file is invalid", async () => {
+  it("rejects workshop logo upload when workshopId is missing/non-UUID, extension not whitelisted, or file is invalid", async () => {
     const validFile = new File(["img"], "logo.png", { type: "image/png" });
     expect(await uploadWorkshopLogo(validFile, "")).toEqual({
       error: "ID bengkel tidak ditemukan.",
+    });
+    expect(await uploadWorkshopLogo(validFile, "not-a-uuid")).toEqual({
+      error: "ID bengkel tidak valid.",
+    });
+
+    const badExt = new File(["img"], "logo.exe", { type: "image/png" });
+    expect(await uploadWorkshopLogo(badExt, "550e8400-e29b-41d4-a716-446655440002")).toEqual({
+      error: "Ekstensi file tidak didukung. Gunakan .jpg, .jpeg, .png, atau .webp.",
     });
 
     const invalidType = new File(["svg"], "logo.svg", { type: "image/svg+xml" });

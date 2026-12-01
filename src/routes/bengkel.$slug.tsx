@@ -42,12 +42,15 @@ import {
   stripMarkdownExcerpt,
 } from "@/lib/index-helpers";
 import { trackEvent } from "@/lib/analytics";
+import { WorkshopSlugParamSchema } from "@/lib/schemas/routes";
 
 async function fetchWorkshopBySlug(slug: string) {
+  const parsed = WorkshopSlugParamSchema.safeParse(slug);
+  if (!parsed.success) return null;
   const { data, error } = await supabase
     .from("workshops")
     .select("*")
-    .eq("slug", slug)
+    .eq("slug", parsed.data)
     .maybeSingle();
   if (error) throw error;
   return data;
@@ -55,10 +58,14 @@ async function fetchWorkshopBySlug(slug: string) {
 
 export const Route = createFileRoute("/bengkel/$slug")({
   loader: async ({ context, params }) => {
+    const parsed = WorkshopSlugParamSchema.safeParse(params.slug);
+    if (!parsed.success) {
+      return { workshop: null };
+    }
     try {
       const workshop = await context.queryClient.ensureQueryData({
-        queryKey: ["workshop", params.slug],
-        queryFn: () => fetchWorkshopBySlug(params.slug),
+        queryKey: ["workshop", parsed.data],
+        queryFn: () => fetchWorkshopBySlug(parsed.data),
       });
       return { workshop };
     } catch {
@@ -95,6 +102,7 @@ export const Route = createFileRoute("/bengkel/$slug")({
 
 function WorkshopPage() {
   const { slug } = Route.useParams();
+  const parsedSlug = WorkshopSlugParamSchema.safeParse(slug);
   const { session, isAdmin } = useAuth();
   const [copied, setCopied] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
@@ -107,6 +115,7 @@ function WorkshopPage() {
     refetch,
   } = useQuery({
     queryKey: ["workshop", slug],
+    enabled: parsedSlug.success,
     queryFn: () => fetchWorkshopBySlug(slug),
   });
 

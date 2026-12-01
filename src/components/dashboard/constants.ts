@@ -1,5 +1,6 @@
 import type { Tables } from "@/integrations/supabase/types";
-import { WORKSHOP_AREAS, normalizeWhatsappDigits } from "@/lib/admin-helpers";
+import { WORKSHOP_AREAS } from "@/lib/admin-helpers";
+import { OptionalWhatsappUrlSchema } from "@/lib/schemas/workshop";
 
 export type DashboardSection =
   "overview" | "identity" | "services" | "promo" | "story" | "articles" | "account";
@@ -301,11 +302,8 @@ export function getProfileCompletion(
 }
 
 export function cleanPhoneToWhatsapp(val: string): string {
-  const raw = val.trim();
-  if (!raw) return "";
-  if (raw.startsWith("https://wa.me/")) return raw;
-  const digits = normalizeWhatsappDigits(raw);
-  return digits ? `https://wa.me/${digits}` : "";
+  const parsed = OptionalWhatsappUrlSchema.safeParse(val);
+  return parsed.success && parsed.data ? parsed.data : "";
 }
 
 export function getPhoneDisplay(waUrl: string): string {
@@ -318,23 +316,9 @@ export function getPhoneDisplay(waUrl: string): string {
   return waUrl;
 }
 
-export function normalizeInstagram(val: string): string {
-  const t = val.trim();
-  if (!t) return "";
-  const match = t.match(/(?:instagram\.com\/)?@?([a-zA-Z0-9._]+)/);
-  return match ? `https://instagram.com/${match[1]}` : t;
-}
-
 export function getInstagramHandle(val: string): string {
   if (!val) return "";
   return val.replace(/^https?:\/\/(?:www\.)?instagram\.com\//, "").replace(/^@/, "");
-}
-
-export function normalizeTikTok(val: string): string {
-  const t = val.trim();
-  if (!t) return "";
-  const match = t.match(/(?:tiktok\.com\/)?@?([a-zA-Z0-9._]+)/);
-  return match ? `https://tiktok.com/@${match[1]}` : t;
 }
 
 export function getTikTokHandle(val: string): string {
@@ -342,33 +326,12 @@ export function getTikTokHandle(val: string): string {
   return val.replace(/^https?:\/\/(?:www\.)?tiktok\.com\/@?/, "").replace(/^@/, "");
 }
 
-export function normalizeYouTube(val: string): string {
-  const t = val.trim();
-  if (!t) return "";
-  if (t.startsWith("http://") || t.startsWith("https://")) return t;
-  return `https://youtube.com/@${t.replace(/^@/, "")}`;
-}
-
 export function getYouTubeHandle(val: string): string {
   if (!val) return "";
   return val.replace(/^https?:\/\/(?:www\.)?youtube\.com\/@?/, "").replace(/^@/, "");
 }
 
-export function normalizeFacebook(val: string): string {
-  const t = val.trim();
-  if (!t) return "";
-  if (t.startsWith("http://") || t.startsWith("https://")) return t;
-  return `https://facebook.com/${t}`;
-}
-
 export function getFacebookHandle(val: string): string {
   if (!val) return "";
   return val.replace(/^https?:\/\/(?:www\.)?facebook\.com\//, "");
-}
-
-export function normalizeWebsite(val: string): string {
-  const t = val.trim();
-  if (!t) return "";
-  if (t.startsWith("http://") || t.startsWith("https://")) return t;
-  return `https://${t}`;
 }

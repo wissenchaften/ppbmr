@@ -18,12 +18,12 @@ import type { Tables } from "@/integrations/supabase/types";
 import { resolveMapsLink } from "@/lib/autofill.functions";
 import { parseMapsLink } from "@/lib/maps";
 import { executeResolveMaps, ResolveMapsInputSchema } from "@/lib/schemas/autofill";
-import { parseWithSchema } from "@/lib/schemas/common";
+import { clearFieldErrorKey, getFieldError, parseWithSchema } from "@/lib/schemas/common";
+import { AdminWorkshopFormSchema } from "@/lib/schemas/workshop";
 import {
   ADMIN_PAGE_SIZE,
   buildWorkshopsCsv,
   getWorkshopQualityFlags,
-  normalizeWhatsappDigits,
   paginateItems,
   slugifyText,
   WORKSHOP_AREAS,
@@ -34,6 +34,7 @@ import { WorkshopOwners } from "@/components/admin/WorkshopOwners";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { ChipInput } from "@/components/ChipInput";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -162,7 +163,7 @@ function WorkshopDirectory() {
   const [form, setForm] = useState<WorkshopFormState>(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [resolvingMaps, setResolvingMaps] = useState(false);
-  const [mapsUrlError, setMapsUrlError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [workshopToDelete, setWorkshopToDelete] = useState<Tables<"workshops"> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -261,7 +262,7 @@ function WorkshopDirectory() {
   function openCreate() {
     setEditing(null);
     setSlugTouched(false);
-    setMapsUrlError(null);
+    setFieldErrors({});
     setForm(EMPTY_FORM);
     setIsDialogOpen(true);
   }
@@ -269,7 +270,7 @@ function WorkshopDirectory() {
   function openEdit(w: Tables<"workshops">) {
     setEditing(w);
     setSlugTouched(true);
-    setMapsUrlError(null);
+    setFieldErrors({});
     setForm({
       name: w.name,
       slug: w.slug,
@@ -295,15 +296,19 @@ function WorkshopDirectory() {
 
     const validation = parseWithSchema(ResolveMapsInputSchema, { mapsUrl: raw });
     if (!validation.ok) {
-      setMapsUrlError(validation.fieldErrors["mapsUrl"] ?? validation.message);
+      setFieldErrors((prev) => ({
+        ...prev,
+        maps_url: validation.fieldErrors["mapsUrl"] ?? validation.message,
+      }));
       toast.error(validation.message);
       return;
     }
 
-    setMapsUrlError(null);
+    setFieldErrors((prev) => ({ ...prev, maps_url: undefined }));
     const localPt = parseMapsLink(validation.data.mapsUrl);
     if (localPt) {
       setForm((prev) => ({ ...prev, lat: String(localPt.lat), lng: String(localPt.lng) }));
+      setFieldErrors((prev) => ({ ...prev, lat: undefined, lng: undefined }));
       toast.success("Koordinat berhasil dideteksi dari tautan Maps.");
       return;
     }
@@ -317,7 +322,10 @@ function WorkshopDirectory() {
     setResolvingMaps(false);
 
     if (!result.ok) {
-      setMapsUrlError(result.fieldErrors["mapsUrl"] ?? result.message);
+      setFieldErrors((prev) => ({
+        ...prev,
+        maps_url: result.fieldErrors["mapsUrl"] ?? result.message,
+      }));
       toast.error(result.message);
       return;
     }
@@ -330,6 +338,7 @@ function WorkshopDirectory() {
         lng: String(res.lng),
         name: prev.name.trim() ? prev.name : (res.placeName ?? prev.name),
       }));
+      setFieldErrors((prev) => ({ ...prev, lat: undefined, lng: undefined }));
       toast.success("Koordinat titik bengkel berhasil dideteksi.");
     } else {
       toast.error("Koordinat tidak ditemukan pada tautan Maps tersebut.");
@@ -338,57 +347,18 @@ function WorkshopDirectory() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const name = form.name.trim();
-    const slug = slugifyText(form.slug || name);
-    const address = form.address.trim();
-    const lat = Number(form.lat);
-    const lng = Number(form.lng);
-
-    if (!name || !slug || !address) {
-      toast.error("Nama, slug, dan alamat bengkel wajib diisi.");
-      return;
-    }
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
-      toast.error("Latitude tidak valid (harus antara -90 sampai 90).");
-      return;
-    }
-    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
-      toast.error("Longitude tidak valid (harus antara -180 sampai 180).");
+    const validation = parseWithSchema(AdminWorkshopFormSchema, {
+      ...form,
+      slug: form.slug.trim() ? form.slug.trim() : slugifyText(form.name),
+    });
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
 
-    const parsedOrder = form.sort_order.trim() === "" ? null : Number(form.sort_order.trim());
-    if (parsedOrder !== null && !Number.isInteger(parsedOrder)) {
-      toast.error("Urutan tampil harus berupa bilangan bulat.");
-      return;
-    }
-
-    const waRaw = form.whatsapp.trim();
-    const waNormalized = waRaw
-      ? waRaw.startsWith("https://wa.me/")
-        ? waRaw
-        : (() => {
-            const d = normalizeWhatsappDigits(waRaw);
-            return d ? `https://wa.me/${d}` : null;
-          })()
-      : null;
-
-    const payload = {
-      name,
-      slug,
-      area: form.area,
-      address,
-      maps_url: form.maps_url.trim() || null,
-      lat,
-      lng,
-      phone: form.phone.trim() || null,
-      whatsapp: waNormalized,
-      hours: form.hours.trim() || null,
-      description: form.description.trim() || null,
-      services: form.services.filter(Boolean),
-      sort_order: parsedOrder,
-      is_active: form.is_active,
-    };
+    setFieldErrors({});
+    const payload = validation.data;
 
     setIsSaving(true);
     const { error } = editing
@@ -402,7 +372,9 @@ function WorkshopDirectory() {
     }
 
     toast.success(
-      editing ? `Data "${name}" berhasil diperbarui.` : `Bengkel "${name}" berhasil ditambahkan.`,
+      editing
+        ? `Data "${payload.name}" berhasil diperbarui.`
+        : `Bengkel "${payload.name}" berhasil ditambahkan.`,
     );
     setIsDialogOpen(false);
     invalidateAll();
@@ -764,7 +736,7 @@ function WorkshopDirectory() {
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-2">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="ws-name" className="mb-1.5 block text-xs font-bold">
@@ -772,10 +744,15 @@ function WorkshopDirectory() {
                 </Label>
                 <Input
                   id="ws-name"
-                  required
                   value={form.name}
+                  aria-invalid={Boolean(fieldErrors["name"])}
                   onChange={(e) => {
                     const nextName = e.target.value;
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      name: undefined,
+                      ...(slugTouched ? {} : { slug: undefined }),
+                    }));
                     setForm((prev) => ({
                       ...prev,
                       name: nextName,
@@ -785,6 +762,7 @@ function WorkshopDirectory() {
                   placeholder="Contoh: Bengkel Maju Jaya"
                   className="text-sm"
                 />
+                <FieldError message={fieldErrors["name"]} />
               </div>
 
               <div>
@@ -793,15 +771,17 @@ function WorkshopDirectory() {
                 </Label>
                 <Input
                   id="ws-slug"
-                  required
                   value={form.slug}
+                  aria-invalid={Boolean(fieldErrors["slug"])}
                   onChange={(e) => {
                     setSlugTouched(true);
+                    setFieldErrors((prev) => ({ ...prev, slug: undefined }));
                     setForm((prev) => ({ ...prev, slug: e.target.value }));
                   }}
                   placeholder="bengkel-maju-jaya"
                   className="text-sm font-mono"
                 />
+                <FieldError message={fieldErrors["slug"]} />
               </div>
 
               <div>
@@ -811,7 +791,11 @@ function WorkshopDirectory() {
                 <select
                   id="ws-area"
                   value={form.area}
-                  onChange={(e) => setForm((prev) => ({ ...prev, area: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["area"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, area: undefined }));
+                    setForm((prev) => ({ ...prev, area: e.target.value }));
+                  }}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {WORKSHOP_AREAS.map((a) => (
@@ -820,6 +804,7 @@ function WorkshopDirectory() {
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors["area"]} />
               </div>
 
               <div>
@@ -830,10 +815,15 @@ function WorkshopDirectory() {
                   id="ws-order"
                   type="number"
                   value={form.sort_order}
-                  onChange={(e) => setForm((prev) => ({ ...prev, sort_order: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["sort_order"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, sort_order: undefined }));
+                    setForm((prev) => ({ ...prev, sort_order: e.target.value }));
+                  }}
                   placeholder="Contoh: 1"
                   className="text-sm"
                 />
+                <FieldError message={fieldErrors["sort_order"]} />
               </div>
 
               <div className="sm:col-span-2">
@@ -842,12 +832,16 @@ function WorkshopDirectory() {
                 </Label>
                 <Input
                   id="ws-address"
-                  required
                   value={form.address}
-                  onChange={(e) => setForm((prev) => ({ ...prev, address: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["address"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                    setForm((prev) => ({ ...prev, address: e.target.value }));
+                  }}
                   placeholder="Jl. Raya ..."
                   className="text-sm"
                 />
+                <FieldError message={fieldErrors["address"]} />
               </div>
 
               <div className="sm:col-span-2 space-y-2">
@@ -858,9 +852,9 @@ function WorkshopDirectory() {
                   <Input
                     id="ws-maps-url"
                     value={form.maps_url}
-                    aria-invalid={Boolean(mapsUrlError)}
+                    aria-invalid={Boolean(fieldErrors["maps_url"])}
                     onChange={(e) => {
-                      setMapsUrlError(null);
+                      setFieldErrors((prev) => ({ ...prev, maps_url: undefined }));
                       setForm((prev) => ({ ...prev, maps_url: e.target.value }));
                     }}
                     placeholder="https://maps.app.goo.gl/..."
@@ -882,11 +876,7 @@ function WorkshopDirectory() {
                     Deteksi Titik
                   </Button>
                 </div>
-                {mapsUrlError && (
-                  <p role="alert" className="text-xs font-medium text-destructive">
-                    {mapsUrlError}
-                  </p>
-                )}
+                <FieldError message={fieldErrors["maps_url"]} className="mt-0" />
               </div>
 
               <div>
@@ -895,13 +885,17 @@ function WorkshopDirectory() {
                 </Label>
                 <Input
                   id="ws-lat"
-                  required
                   type="number"
                   step="any"
                   value={form.lat}
-                  onChange={(e) => setForm((prev) => ({ ...prev, lat: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["lat"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, lat: undefined }));
+                    setForm((prev) => ({ ...prev, lat: e.target.value }));
+                  }}
                   className="text-xs font-mono"
                 />
+                <FieldError message={fieldErrors["lat"]} />
               </div>
 
               <div>
@@ -910,13 +904,17 @@ function WorkshopDirectory() {
                 </Label>
                 <Input
                   id="ws-lng"
-                  required
                   type="number"
                   step="any"
                   value={form.lng}
-                  onChange={(e) => setForm((prev) => ({ ...prev, lng: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["lng"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, lng: undefined }));
+                    setForm((prev) => ({ ...prev, lng: e.target.value }));
+                  }}
                   className="text-xs font-mono"
                 />
+                <FieldError message={fieldErrors["lng"]} />
               </div>
 
               <div>
@@ -926,10 +924,15 @@ function WorkshopDirectory() {
                 <Input
                   id="ws-phone"
                   value={form.phone}
-                  onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["phone"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                    setForm((prev) => ({ ...prev, phone: e.target.value }));
+                  }}
                   placeholder="0812..."
                   className="text-xs"
                 />
+                <FieldError message={fieldErrors["phone"]} />
               </div>
 
               <div>
@@ -939,10 +942,15 @@ function WorkshopDirectory() {
                 <Input
                   id="ws-wa"
                   value={form.whatsapp}
-                  onChange={(e) => setForm((prev) => ({ ...prev, whatsapp: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["whatsapp"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, whatsapp: undefined }));
+                    setForm((prev) => ({ ...prev, whatsapp: e.target.value }));
+                  }}
                   placeholder="0812... atau https://wa.me/62..."
                   className="text-xs"
                 />
+                <FieldError message={fieldErrors["whatsapp"]} />
               </div>
 
               <div>
@@ -952,10 +960,15 @@ function WorkshopDirectory() {
                 <Input
                   id="ws-hours"
                   value={form.hours}
-                  onChange={(e) => setForm((prev) => ({ ...prev, hours: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["hours"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, hours: undefined }));
+                    setForm((prev) => ({ ...prev, hours: e.target.value }));
+                  }}
                   placeholder="08.00-17.00"
                   className="text-xs"
                 />
+                <FieldError message={fieldErrors["hours"]} />
               </div>
 
               <div>
@@ -965,19 +978,28 @@ function WorkshopDirectory() {
                 <Input
                   id="ws-desc"
                   value={form.description}
-                  onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors["description"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, description: undefined }));
+                    setForm((prev) => ({ ...prev, description: e.target.value }));
+                  }}
                   placeholder="Spesialis servis mobil..."
                   className="text-xs"
                 />
+                <FieldError message={fieldErrors["description"]} />
               </div>
 
               <div className="sm:col-span-2 space-y-1.5">
                 <Label className="block text-xs font-bold">Layanan Unggulan</Label>
                 <ChipInput
                   items={form.services}
-                  onChange={(items) => setForm((prev) => ({ ...prev, services: items }))}
+                  onChange={(items) => {
+                    setFieldErrors((prev) => clearFieldErrorKey(prev, "services"));
+                    setForm((prev) => ({ ...prev, services: items }));
+                  }}
                   suggestions={SUGGESTED_SERVICES}
                 />
+                <FieldError message={getFieldError(fieldErrors, "services")} />
               </div>
 
               <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-border bg-muted/30 p-3">

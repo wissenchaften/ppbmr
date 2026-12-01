@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseMapsLink, parseMapsInfo, directionsUrl, businessMapsUrl, embedUrl } from "@/lib/maps";
+import {
+  parseMapsLink,
+  parseMapsInfo,
+  directionsUrl,
+  businessMapsUrl,
+  getSafeGoogleMapsUrl,
+  embedUrl,
+} from "@/lib/maps";
 
 describe("parseMapsLink", () => {
   it("reads place pin coordinates (!3d/!4d) over viewport @", () => {
@@ -90,6 +97,48 @@ describe("businessMapsUrl", () => {
     expect(url).toBe(
       "https://www.google.com/maps/search/?api=1&query=Bengkel%20Berkah%2C%20Jl.%20Soekarno%20Hatta%2012%20Malang",
     );
+  });
+  it("falls back to safe search URL when stored mapsUrl uses unsafe protocol or internal host", () => {
+    expect(
+      businessMapsUrl({
+        mapsUrl: "javascript:alert(1)",
+        name: "Bengkel Berkah",
+        address: "Jl. Soekarno Hatta 12 Malang",
+      }),
+    ).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Bengkel%20Berkah%2C%20Jl.%20Soekarno%20Hatta%2012%20Malang",
+    );
+    expect(
+      businessMapsUrl({
+        mapsUrl: "data:text/html,<script>",
+        lat: -7.95,
+        lng: 112.61,
+      }),
+    ).toBe("https://www.google.com/maps?q=-7.95,112.61");
+    expect(
+      businessMapsUrl({
+        mapsUrl: "http://127.0.0.1/admin",
+      }),
+    ).toBe("https://maps.google.com");
+  });
+});
+
+describe("getSafeGoogleMapsUrl", () => {
+  it("returns trimmed URL for official Google Maps HTTP/HTTPS URLs", () => {
+    expect(getSafeGoogleMapsUrl("  https://maps.app.goo.gl/bengkel123  ")).toBe(
+      "https://maps.app.goo.gl/bengkel123",
+    );
+    expect(getSafeGoogleMapsUrl("https://www.google.com/maps/place/Bengkel")).toBe(
+      "https://www.google.com/maps/place/Bengkel",
+    );
+  });
+
+  it("returns null for non-Google-Maps domains, non-HTTP schemes, and empty values", () => {
+    expect(getSafeGoogleMapsUrl("https://evil.com/maps")).toBeNull();
+    expect(getSafeGoogleMapsUrl("javascript:alert(1)")).toBeNull();
+    expect(getSafeGoogleMapsUrl("http://localhost:8080/maps")).toBeNull();
+    expect(getSafeGoogleMapsUrl("   ")).toBeNull();
+    expect(getSafeGoogleMapsUrl(null)).toBeNull();
   });
 });
 

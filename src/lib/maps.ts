@@ -1,3 +1,5 @@
+import { GoogleMapsUrlSchema, SafeHttpUrlSchema } from "@/lib/schemas/common";
+
 export interface DirectionsOptions {
   origin?: { lat: number; lng: number } | undefined;
   destinationName?: string | undefined;
@@ -67,7 +69,8 @@ export function businessMapsUrl({
   lat?: number | null;
   lng?: number | null;
 }): string {
-  if (mapsUrl?.trim()) return mapsUrl.trim();
+  const parsedMapsUrl = mapsUrl ? SafeHttpUrlSchema.safeParse(mapsUrl) : null;
+  if (parsedMapsUrl?.success) return parsedMapsUrl.data;
 
   if (name?.trim()) {
     const q = address?.trim() ? `${name.trim()}, ${address.trim()}` : name.trim();
@@ -86,10 +89,9 @@ export function businessMapsUrl({
  * atau null bila belum diisi agar tautan ulasan hanya muncul untuk profil terhubung.
  */
 export function getSafeGoogleMapsUrl(mapsUrl?: string | null): string | null {
-  const trimmed = mapsUrl?.trim();
-  if (!trimmed) return null;
-  if (!/^https?:\/\//i.test(trimmed)) return null;
-  return trimmed;
+  if (!mapsUrl) return null;
+  const parsed = GoogleMapsUrlSchema.safeParse(mapsUrl);
+  return parsed.success ? parsed.data : null;
 }
 
 export interface MapsInfo {

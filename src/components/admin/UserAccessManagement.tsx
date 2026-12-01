@@ -5,6 +5,8 @@ import { Search, Shield, ShieldOff, Store, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { ADMIN_PAGE_SIZE, paginateItems } from "@/lib/admin-helpers";
+import { SetAdminRoleRpcSchema } from "@/lib/schemas/admin";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -148,11 +150,17 @@ export function UserAccessManagement() {
 
   async function confirmRoleChange() {
     if (!pendingChange) return;
-    setIsUpdating(true);
-    const { error } = await supabase.rpc("set_admin_role", {
+    const validation = parseWithSchema(SetAdminRoleRpcSchema, {
       _target_user_id: pendingChange.userId,
       _grant: pendingChange.grant,
     });
+    if (!validation.ok) {
+      toast.error(validation.message);
+      return;
+    }
+
+    setIsUpdating(true);
+    const { error } = await supabase.rpc("set_admin_role", validation.data);
     setIsUpdating(false);
 
     if (error) {

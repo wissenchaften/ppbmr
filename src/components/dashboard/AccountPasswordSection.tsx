@@ -2,7 +2,10 @@ import { useState } from "react";
 import { KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ChangePasswordSchema } from "@/lib/schemas/auth";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -14,21 +17,24 @@ interface AccountPasswordSectionProps {
 export function AccountPasswordSection({ userEmail, roleLabel }: AccountPasswordSectionProps) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [isUpdating, setIsUpdating] = useState(false);
 
   async function handleUpdatePassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast.error("Kata sandi baru minimal 6 karakter.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error("Konfirmasi kata sandi tidak cocok.");
+    const validation = parseWithSchema(ChangePasswordSchema, {
+      password: newPassword,
+      confirmPassword,
+    });
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
 
+    setFieldErrors({});
     setIsUpdating(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const { error } = await supabase.auth.updateUser({ password: validation.data.password });
     setIsUpdating(false);
 
     if (error) {
@@ -84,7 +90,7 @@ export function AccountPasswordSection({ userEmail, roleLabel }: AccountPassword
           </div>
         </div>
 
-        <form onSubmit={handleUpdatePassword} className="grid gap-4 sm:grid-cols-2">
+        <form noValidate onSubmit={handleUpdatePassword} className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="new-password" className="mb-1.5 block text-xs font-bold">
               Kata Sandi Baru
@@ -92,13 +98,16 @@ export function AccountPasswordSection({ userEmail, roleLabel }: AccountPassword
             <Input
               id="new-password"
               type="password"
-              minLength={6}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              aria-invalid={Boolean(fieldErrors["password"])}
+              onChange={(e) => {
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                setNewPassword(e.target.value);
+              }}
               placeholder="Minimal 6 karakter"
               className="min-h-11"
-              required
             />
+            <FieldError message={fieldErrors["password"]} />
           </div>
           <div>
             <Label htmlFor="confirm-password" className="mb-1.5 block text-xs font-bold">
@@ -107,13 +116,16 @@ export function AccountPasswordSection({ userEmail, roleLabel }: AccountPassword
             <Input
               id="confirm-password"
               type="password"
-              minLength={6}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              aria-invalid={Boolean(fieldErrors["confirmPassword"])}
+              onChange={(e) => {
+                setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                setConfirmPassword(e.target.value);
+              }}
               placeholder="Ulangi kata sandi baru"
               className="min-h-11"
-              required
             />
+            <FieldError message={fieldErrors["confirmPassword"]} />
           </div>
           <div className="sm:col-span-2 flex justify-end pt-1">
             <Button

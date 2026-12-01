@@ -4,14 +4,8 @@ import { useState, type ComponentType } from "react";
 import { BarChart3, Building2, FileText, LayoutDashboard, Menu, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import {
-  parseAdminSearch,
-  type AdminArticlesSub,
-  type AdminReportsSub,
-  type AdminSearchParams,
-  type AdminTab,
-  type AdminWorkshopsSub,
-} from "@/lib/admin-helpers";
+import { parseAdminSearch, type AdminTab } from "@/lib/admin-helpers";
+import { AdminSearchSchema } from "@/lib/schemas/routes";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +24,7 @@ import { UserAccessManagement } from "@/components/admin/UserAccessManagement";
 import { ReportsAndSettings } from "@/components/admin/ReportsAndSettings";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): AdminSearchParams => parseAdminSearch(search),
+  validateSearch: AdminSearchSchema,
   head: () => ({
     meta: [
       { title: "Admin | PPBMR" },
@@ -58,7 +52,8 @@ interface NavGroup {
 function Admin() {
   const { isAdmin, loading } = useAuth();
   const navigate = Route.useNavigate();
-  const { tab = "overview", sub } = Route.useSearch();
+  const search = Route.useSearch();
+  const tab = search.tab;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const { data: stats } = useQuery({
@@ -206,13 +201,6 @@ function Admin() {
     setMobileNavOpen(false);
   }
 
-  const activeArticlesSub: AdminArticlesSub =
-    sub === "all" || sub === "categories" ? sub : "review";
-  const activeWorkshopsSub: AdminWorkshopsSub =
-    sub === "applications" || sub === "owners" ? sub : "directory";
-  const activeReportsSub: AdminReportsSub =
-    sub === "audit" || sub === "settings" ? sub : "analytics";
-
   function renderNavList() {
     return (
       <div className="space-y-5">
@@ -340,32 +328,32 @@ function Admin() {
         </aside>
 
         <section className="min-w-0 flex-1 w-full">
-          {tab === "overview" && (
+          {search.tab === "overview" && (
             <AdminOverview stats={overviewStats} onNavigate={handleNavigate} />
           )}
 
-          {tab === "articles" && (
+          {search.tab === "articles" && (
             <ArticleManagement
-              activeSub={activeArticlesSub}
+              activeSub={search.sub}
               onSubChange={(nextSub) => handleNavigate("articles", nextSub)}
               pendingCount={overviewStats.pendingArticles}
             />
           )}
 
-          {tab === "workshops" && (
+          {search.tab === "workshops" && (
             <WorkshopManagement
-              activeSub={activeWorkshopsSub}
+              activeSub={search.sub}
               onSubChange={(nextSub) => handleNavigate("workshops", nextSub)}
               pendingApplicationsCount={overviewStats.pendingApplications}
               unassignedCount={overviewStats.unassignedWorkshops}
             />
           )}
 
-          {tab === "users" && <UserAccessManagement />}
+          {search.tab === "users" && <UserAccessManagement />}
 
-          {tab === "reports" && (
+          {search.tab === "reports" && (
             <ReportsAndSettings
-              activeSub={activeReportsSub}
+              activeSub={search.sub}
               onSubChange={(nextSub) => handleNavigate("reports", nextSub)}
             />
           )}

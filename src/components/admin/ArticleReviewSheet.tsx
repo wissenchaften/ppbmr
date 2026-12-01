@@ -5,12 +5,11 @@ import { Edit3, ExternalLink, Globe, Lock, Undo2, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import {
-  ARTICLE_STATUS_CONFIG,
-  buildModerationUpdatePayload,
-  isRejectionNoteValid,
-} from "@/lib/admin-helpers";
+import { ARTICLE_STATUS_CONFIG } from "@/lib/admin-helpers";
+import { ArticleAdminQuickEditSchema, ArticleModerationSchema } from "@/lib/schemas/article";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,6 +57,8 @@ export function ArticleReviewSheet({
   const [editTitle, setEditTitle] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
   const [editContent, setEditContent] = useState("");
+  const [editErrors, setEditErrors] = useState<Record<string, string | undefined>>({});
+  const [noteError, setNoteError] = useState<string | undefined>(undefined);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isActing, setIsActing] = useState(false);
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
@@ -65,10 +66,12 @@ export function ArticleReviewSheet({
   useEffect(() => {
     if (article) {
       setNote(article.admin_note ?? "");
+      setNoteError(undefined);
       setIsEditing(false);
       setEditTitle(article.title);
       setEditCategoryId(article.category_id ?? "");
       setEditContent(article.content);
+      setEditErrors({});
     }
   }, [article]);
 
@@ -85,19 +88,22 @@ export function ArticleReviewSheet({
     ARTICLE_STATUS_CONFIG[currentArticle.status] ?? ARTICLE_STATUS_CONFIG["pending"];
 
   async function saveQuickEdit() {
-    if (!editTitle.trim() || !editContent.trim()) {
-      toast.error("Judul dan isi artikel tidak boleh kosong.");
+    const validation = parseWithSchema(ArticleAdminQuickEditSchema, {
+      title: editTitle,
+      category_id: editCategoryId,
+      content: editContent,
+    });
+    if (!validation.ok) {
+      setEditErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
 
+    setEditErrors({});
     setIsSavingEdit(true);
     const { error } = await supabase
       .from("articles")
-      .update({
-        title: editTitle.trim(),
-        category_id: editCategoryId || null,
-        content: editContent,
-      })
+      .update(validation.data)
       .eq("id", currentArticle.id);
     setIsSavingEdit(false);
 
@@ -106,12 +112,12 @@ export function ArticleReviewSheet({
       return;
     }
 
-    const catObj = categories.find((c) => c.id === editCategoryId);
+    const catObj = categories.find((c) => c.id === validation.data.category_id);
     const nextArticle: AdminArticleItem = {
       ...currentArticle,
-      title: editTitle.trim(),
-      category_id: editCategoryId || null,
-      content: editContent,
+      title: validation.data.title,
+      category_id: validation.data.category_id,
+      content: validation.data.content,
       article_categories: catObj ? { name: catObj.name } : null,
     };
 
@@ -126,14 +132,23 @@ export function ArticleReviewSheet({
     status: "published" | "rejected" | "pending";
     visibility?: "public" | "members";
   }) {
-    if (patch.status === "rejected" && !isRejectionNoteValid(note)) {
-      toast.error("Harap tulis catatan alasan penolakan agar bengkel dapat memperbaikinya.");
+    const validation = parseWithSchema(ArticleModerationSchema, {
+      status: patch.status,
+      visibility: patch.visibility,
+      admin_note: note,
+    });
+    if (!validation.ok) {
+      setNoteError(validation.fieldErrors["admin_note"] ?? validation.message);
+      toast.error(validation.message);
       return;
     }
 
+    setNoteError(undefined);
     setIsActing(true);
-    const payload = buildModerationUpdatePayload(patch, note);
-    const { error } = await supabase.from("articles").update(payload).eq("id", currentArticle.id);
+    const { error } = await supabase
+      .from("articles")
+      .update(validation.data)
+      .eq("id", currentArticle.id);
     setIsActing(false);
 
     if (error) {
@@ -235,8 +250,13 @@ export function ArticleReviewSheet({
                 <Input
                   id="admin-edit-article-title"
                   value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
+                  aria-invalid={Boolean(editErrors["title"])}
+                  onChange={(e) => {
+                    setEditErrors((prev) => ({ ...prev, title: undefined }));
+                    setEditTitle(e.target.value);
+                  }}
                 />
+                <FieldError message={editErrors["title"]} className="mt-0" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="admin-edit-article-category" className="text-xs font-bold">
@@ -245,7 +265,11 @@ export function ArticleReviewSheet({
                 <select
                   id="admin-edit-article-category"
                   value={editCategoryId}
-                  onChange={(e) => setEditCategoryId(e.target.value)}
+                  aria-invalid={Boolean(editErrors["category_id"])}
+                  onChange={(e) => {
+                    setEditErrors((prev) => ({ ...prev, category_id: undefined }));
+                    setEditCategoryId(e.target.value);
+                  }}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Tanpa Kategori</option>
@@ -255,12 +279,23 @@ export function ArticleReviewSheet({
                     </option>
                   ))}
                 </select>
+                <FieldError message={editErrors["category_id"]} className="mt-0" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="admin-edit-article-content" className="text-xs font-bold">
                   Isi Artikel
                 </Label>
-                <MarkdownEditor value={editContent} onChange={setEditContent} rows={10} />
+                <MarkdownEditor
+                  id="admin-edit-article-content"
+                  value={editContent}
+                  ariaInvalid={Boolean(editErrors["content"])}
+                  onChange={(val) => {
+                    setEditErrors((prev) => ({ ...prev, content: undefined }));
+                    setEditContent(val);
+                  }}
+                  rows={10}
+                />
+                <FieldError message={editErrors["content"]} className="mt-0" />
               </div>
               <div className="flex flex-wrap justify-end gap-2 pt-1">
                 <Button
@@ -326,10 +361,15 @@ export function ArticleReviewSheet({
                 id="article-review-note"
                 rows={3}
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                aria-invalid={Boolean(noteError)}
+                onChange={(e) => {
+                  setNoteError(undefined);
+                  setNote(e.target.value);
+                }}
                 placeholder="Tulis alasan penolakan atau masukan perbaikan untuk pemilik bengkel..."
                 className="text-xs resize-none"
               />
+              <FieldError message={noteError} className="mt-0" />
             </div>
 
             <div className="flex flex-col gap-2">

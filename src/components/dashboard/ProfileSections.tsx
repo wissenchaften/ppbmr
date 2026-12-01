@@ -26,7 +26,9 @@ import {
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import { businessMapsUrl } from "@/lib/maps";
+import { getFieldError } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -76,8 +78,8 @@ interface ProfileSectionsProps {
   detectedBusinessName: string | null;
   resolvingMaps: boolean;
   fillingAi: boolean;
-  fieldErrors?: { mapsUrl?: string | undefined; website?: string | undefined };
-  onClearFieldError?: (field: "mapsUrl" | "website") => void;
+  fieldErrors?: Record<string, string | undefined>;
+  onClearFieldError?: (field: string) => void;
   onResolveMaps: (urlOverride?: string) => Promise<void>;
   onAutofill: (mode: "empty-only" | "overwrite") => Promise<void>;
 }
@@ -110,8 +112,8 @@ export function ProfileSections({
   const [copiedWaMessage, setCopiedWaMessage] = useState(false);
 
   const setField = <K extends keyof WorkshopFormState>(key: K, value: WorkshopFormState[K]) => {
+    onClearFieldError?.(key);
     if (key === "maps_url") onClearFieldError?.("mapsUrl");
-    if (key === "website") onClearFieldError?.("website");
     onChangeForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -224,10 +226,12 @@ export function ProfileSections({
               <Input
                 id="ws-name"
                 value={form.name}
+                aria-invalid={Boolean(fieldErrors?.["name"])}
                 onChange={(e) => setField("name", e.target.value)}
                 placeholder="Nama resmi bengkel Anda"
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors?.["name"]} />
             </div>
 
             <div>
@@ -237,6 +241,7 @@ export function ProfileSections({
               <select
                 id="ws-area"
                 value={form.area}
+                aria-invalid={Boolean(fieldErrors?.["area"])}
                 onChange={(e) => setField("area", e.target.value)}
                 className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -246,6 +251,7 @@ export function ProfileSections({
                   </option>
                 ))}
               </select>
+              <FieldError message={fieldErrors?.["area"]} />
             </div>
 
             <div className="sm:col-span-2">
@@ -255,10 +261,12 @@ export function ProfileSections({
               <Input
                 id="ws-address"
                 value={form.address}
+                aria-invalid={Boolean(fieldErrors?.["address"])}
                 onChange={(e) => setField("address", e.target.value)}
                 placeholder="Contoh: Jl. Soekarno Hatta No. 12, Lowokwaru, Kota Malang"
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors?.["address"]} />
             </div>
 
             <div className="sm:col-span-2 pt-1">
@@ -299,7 +307,7 @@ export function ProfileSections({
                 id="ws-maps"
                 placeholder="https://maps.app.goo.gl/... atau link tempat Google Maps"
                 value={form.maps_url}
-                aria-invalid={Boolean(fieldErrors?.mapsUrl)}
+                aria-invalid={Boolean(fieldErrors?.["maps_url"] ?? fieldErrors?.["mapsUrl"])}
                 onChange={(e) => setField("maps_url", e.target.value)}
                 onBlur={() => {
                   if (form.maps_url.trim() && form.maps_url !== (workshop.maps_url ?? "")) {
@@ -323,11 +331,15 @@ export function ProfileSections({
                 {resolvingMaps ? "Mengecek…" : "Cek Titik Lokasi"}
               </Button>
             </div>
-            {fieldErrors?.mapsUrl && (
-              <p role="alert" className="text-xs font-medium text-destructive">
-                {fieldErrors.mapsUrl}
-              </p>
-            )}
+            <FieldError
+              message={
+                fieldErrors?.["maps_url"] ??
+                fieldErrors?.["mapsUrl"] ??
+                fieldErrors?.["lat"] ??
+                fieldErrors?.["lng"]
+              }
+              className="mt-0"
+            />
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {parsedPoint ? (
@@ -472,9 +484,11 @@ export function ProfileSections({
                 id="ws-hours"
                 placeholder="Contoh: Senin - Sabtu: 08.00 - 17.00"
                 value={form.hours}
+                aria-invalid={Boolean(fieldErrors?.["hours"])}
                 onChange={(e) => setField("hours", e.target.value)}
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors?.["hours"]} />
               <div className="space-y-1.5 pt-1">
                 <span className="text-[11px] text-muted-foreground block font-medium">
                   Pilihan jadwal cepat (ketuk untuk langsung mengisi):
@@ -504,6 +518,7 @@ export function ProfileSections({
                 suggestions={POPULAR_SERVICES}
                 placeholder="Ketik layanan servis (misal: Tune Up Mesin) lalu tekan Enter..."
               />
+              <FieldError message={getFieldError(fieldErrors, "services")} />
             </div>
 
             <div className="space-y-1.5">
@@ -516,6 +531,7 @@ export function ProfileSections({
                 suggestions={POPULAR_BENEFITS}
                 placeholder="Ketik fasilitas (misal: Ruang Tunggu Ber-AC) lalu tekan Enter..."
               />
+              <FieldError message={getFieldError(fieldErrors, "benefits")} />
             </div>
           </div>
         </section>
@@ -544,7 +560,7 @@ export function ProfileSections({
                 >
                   <MessageCircle className="h-4 w-4 text-emerald-600 shrink-0" /> WhatsApp Bengkel
                 </Label>
-                {form.whatsapp.trim() && (
+                {waTestLink && (
                   <a
                     href={waTestLink}
                     target="_blank"
@@ -559,9 +575,11 @@ export function ProfileSections({
                 id="ws-whatsapp"
                 placeholder="08123456789 atau 628123456789"
                 value={rawWaNumber}
+                aria-invalid={Boolean(fieldErrors?.["whatsapp"])}
                 onChange={(e) => setField("whatsapp", e.target.value)}
                 className="font-mono min-h-11"
               />
+              <FieldError message={fieldErrors?.["whatsapp"]} />
               <p className="text-[11px] text-muted-foreground">
                 Digunakan untuk tombol <strong>Chat WhatsApp</strong> dan klaim promo pelanggan.
               </p>
@@ -575,9 +593,11 @@ export function ProfileSections({
                 id="ws-phone"
                 placeholder="0341-555101 atau 0812..."
                 value={form.phone}
+                aria-invalid={Boolean(fieldErrors?.["phone"])}
                 onChange={(e) => setField("phone", e.target.value)}
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors?.["phone"]} />
               <p className="text-[11px] text-muted-foreground">
                 Ditampilkan sebagai nomor panggilan telepon langsung di kartu kontak.
               </p>
@@ -594,15 +614,11 @@ export function ProfileSections({
                 id="ws-website"
                 placeholder="bengkelanda.com"
                 value={form.website}
-                aria-invalid={Boolean(fieldErrors?.website)}
+                aria-invalid={Boolean(fieldErrors?.["website"])}
                 onChange={(e) => setField("website", e.target.value)}
                 className="min-h-11"
               />
-              {fieldErrors?.website && (
-                <p role="alert" className="mt-1 text-xs font-medium text-destructive">
-                  {fieldErrors.website}
-                </p>
-              )}
+              <FieldError message={fieldErrors?.["website"]} />
             </div>
 
             <div>
@@ -618,10 +634,12 @@ export function ProfileSections({
                   type="text"
                   placeholder="nama_bengkel"
                   value={getInstagramHandle(form.instagram)}
+                  aria-invalid={Boolean(fieldErrors?.["instagram"])}
                   onChange={(e) => setField("instagram", e.target.value)}
                   className="flex-1 min-w-0 bg-transparent px-2.5 py-2 text-base md:text-xs outline-none"
                 />
               </div>
+              <FieldError message={fieldErrors?.["instagram"]} />
             </div>
 
             <div>
@@ -637,10 +655,12 @@ export function ProfileSections({
                   type="text"
                   placeholder="nama_bengkel"
                   value={getTikTokHandle(form.tiktok)}
+                  aria-invalid={Boolean(fieldErrors?.["tiktok"])}
                   onChange={(e) => setField("tiktok", e.target.value)}
                   className="flex-1 min-w-0 bg-transparent px-2.5 py-2 text-base md:text-xs outline-none"
                 />
               </div>
+              <FieldError message={fieldErrors?.["tiktok"]} />
             </div>
 
             <div>
@@ -656,10 +676,12 @@ export function ProfileSections({
                   type="text"
                   placeholder="bengkelchannel"
                   value={getYouTubeHandle(form.youtube)}
+                  aria-invalid={Boolean(fieldErrors?.["youtube"])}
                   onChange={(e) => setField("youtube", e.target.value)}
                   className="flex-1 min-w-0 bg-transparent px-2.5 py-2 text-base md:text-xs outline-none"
                 />
               </div>
+              <FieldError message={fieldErrors?.["youtube"]} />
             </div>
 
             <div className="sm:col-span-2">
@@ -675,10 +697,12 @@ export function ProfileSections({
                   type="text"
                   placeholder="bengkel.official"
                   value={getFacebookHandle(form.facebook)}
+                  aria-invalid={Boolean(fieldErrors?.["facebook"])}
                   onChange={(e) => setField("facebook", e.target.value)}
                   className="flex-1 min-w-0 bg-transparent px-2.5 py-2 text-base md:text-xs outline-none"
                 />
               </div>
+              <FieldError message={fieldErrors?.["facebook"]} />
             </div>
           </div>
         </section>
@@ -789,9 +813,11 @@ export function ProfileSections({
                   id="ws-promo-title"
                   placeholder="Contoh: Diskon 20% Paket Ganti Oli + Filter Gratis!"
                   value={form.promo_title}
+                  aria-invalid={Boolean(fieldErrors?.["promo_title"])}
                   onChange={(e) => setField("promo_title", e.target.value)}
                   className="bg-background font-semibold min-h-11"
                 />
+                <FieldError message={fieldErrors?.["promo_title"]} />
               </div>
 
               <div>
@@ -808,9 +834,11 @@ export function ProfileSections({
                   rows={3}
                   placeholder="Rincian ketentuan promo, jenis mobil yang berlaku, atau garansi pengerjaan..."
                   value={form.promo_text}
+                  aria-invalid={Boolean(fieldErrors?.["promo_text"])}
                   onChange={(e) => setField("promo_text", e.target.value)}
                   className="bg-background leading-relaxed"
                 />
+                <FieldError message={fieldErrors?.["promo_text"]} />
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <span className="w-full sm:w-auto text-[11px] text-muted-foreground font-medium flex items-center gap-1">
@@ -924,9 +952,11 @@ export function ProfileSections({
             id="ws-description"
             placeholder="Contoh: Spesialis kaki-kaki & AC mobil terpercaya di Malang"
             value={form.description}
+            aria-invalid={Boolean(fieldErrors?.["description"])}
             onChange={(e) => setField("description", e.target.value)}
             className="min-h-11"
           />
+          <FieldError message={fieldErrors?.["description"]} />
           <p className="text-[11px] text-muted-foreground">
             Tampil tepat di bawah nama bengkel pada bagian atas (Hero) halaman profil publik.
           </p>
@@ -1009,10 +1039,12 @@ export function ProfileSections({
 
           <MarkdownEditor
             value={form.profile_article}
+            ariaInvalid={Boolean(fieldErrors?.["profile_article"])}
             onChange={(val) => setField("profile_article", val)}
             placeholder="Ceritakan sejarah berdirinya bengkel, pengalaman teknisi, spesialisasi mobil, dan komitmen layanan..."
             rows={10}
           />
+          <FieldError message={fieldErrors?.["profile_article"]} />
           <p className="text-[11px] text-muted-foreground">
             Ditampilkan pada bagian <strong>Tentang Bengkel</strong> di halaman publik. Gunakan tab{" "}
             <strong>Pratinjau</strong> di toolbar editor untuk memeriksa tampilan hasil tulisan.
@@ -1038,9 +1070,11 @@ export function ProfileSections({
             rows={2}
             placeholder="Misal: Anggota resmi PPBMR Wilayah Malang Raya, teknisi bersertifikasi uji emisi..."
             value={form.organization_profile}
+            aria-invalid={Boolean(fieldErrors?.["organization_profile"])}
             onChange={(e) => setField("organization_profile", e.target.value)}
             className="bg-background"
           />
+          <FieldError message={fieldErrors?.["organization_profile"]} />
           <p className="text-[11px] text-muted-foreground">
             Selalu ditampilkan pada kotak kredibilitas resmi di bagian Tentang Bengkel pada halaman
             publik, meskipun Anda juga mengisi cerita profil di atas.

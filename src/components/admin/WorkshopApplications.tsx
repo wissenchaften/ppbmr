@@ -15,8 +15,11 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { resolveMapsLink } from "@/lib/autofill.functions";
 import { parseMapsLink } from "@/lib/maps";
-import { ADMIN_PAGE_SIZE, isRejectionNoteValid, paginateItems } from "@/lib/admin-helpers";
+import { ADMIN_PAGE_SIZE, paginateItems } from "@/lib/admin-helpers";
+import { ApproveApplicationRpcSchema, RejectApplicationSchema } from "@/lib/schemas/admin";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -45,6 +48,7 @@ export function WorkshopApplications() {
   );
   const [currentPage, setCurrentPage] = useState(1);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [noteErrors, setNoteErrors] = useState<Record<string, string | undefined>>({});
   const [actingId, setActingId] = useState<string | null>(null);
   const [pendingReject, setPendingReject] = useState<{
     id: string;
@@ -130,11 +134,18 @@ export function WorkshopApplications() {
       }
     }
 
-    const { error } = await supabase.rpc("approve_workshop_application", {
+    const validation = parseWithSchema(ApproveApplicationRpcSchema, {
       _application_id: app.id,
-      _lat: lat,
-      _lng: lng,
+      _lat: lat ?? null,
+      _lng: lng ?? null,
     });
+    if (!validation.ok) {
+      setActingId(null);
+      toast.error(validation.message);
+      return;
+    }
+
+    const { error } = await supabase.rpc("approve_workshop_application", validation.data);
     setActingId(null);
 
     if (error) {
@@ -153,20 +164,31 @@ export function WorkshopApplications() {
   }
 
   function requestReject(appId: string, workshopName: string) {
-    const note = notes[appId] ?? "";
-    if (!isRejectionNoteValid(note)) {
-      toast.error("Harap isi catatan alasan penolakan untuk pemohon terlebih dahulu.");
+    const validation = parseWithSchema(RejectApplicationSchema, {
+      admin_note: notes[appId] ?? "",
+    });
+    if (!validation.ok) {
+      setNoteErrors((prev) => ({ ...prev, [appId]: validation.message }));
+      toast.error(validation.message);
       return;
     }
-    setPendingReject({ id: appId, workshopName, note: note.trim() });
+    setNoteErrors((prev) => ({ ...prev, [appId]: undefined }));
+    setPendingReject({ id: appId, workshopName, note: validation.data.admin_note });
   }
 
   async function confirmReject() {
     if (!pendingReject) return;
+    const validation = parseWithSchema(RejectApplicationSchema, {
+      admin_note: pendingReject.note,
+    });
+    if (!validation.ok) {
+      toast.error(validation.message);
+      return;
+    }
     setActingId(pendingReject.id);
     const { error } = await supabase
       .from("workshop_applications")
-      .update({ status: "rejected", admin_note: pendingReject.note })
+      .update({ status: "rejected", admin_note: validation.data.admin_note })
       .eq("id", pendingReject.id);
     setActingId(null);
 
@@ -377,10 +399,15 @@ export function WorkshopApplications() {
                           id={noteInputId}
                           rows={3}
                           value={notes[app.id] ?? ""}
-                          onChange={(e) => setNotes({ ...notes, [app.id]: e.target.value })}
+                          aria-invalid={Boolean(noteErrors[app.id])}
+                          onChange={(e) => {
+                            setNoteErrors((prev) => ({ ...prev, [app.id]: undefined }));
+                            setNotes({ ...notes, [app.id]: e.target.value });
+                          }}
                           placeholder="Tulis alasan penolakan agar pemohon dapat melengkapi datanya..."
                           className="text-xs resize-none bg-background"
                         />
+                        <FieldError message={noteErrors[app.id]} className="mt-0" />
                       </div>
 
                       <div className="flex flex-col gap-2 pt-2 border-t border-border">

@@ -20,19 +20,23 @@ import { extractYouTubeId, isValidYouTubeUrl } from "@/lib/youtube";
 import { toast } from "sonner";
 
 interface MarkdownEditorProps {
+  id?: string | undefined;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
   required?: boolean;
+  ariaInvalid?: boolean | undefined;
 }
 
 export function MarkdownEditor({
+  id,
   value,
   onChange,
   placeholder = "Tulis isi artikel Anda menggunakan format teks di atas...",
   rows = 10,
   required = false,
+  ariaInvalid = false,
 }: MarkdownEditorProps) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [ytOpen, setYtOpen] = useState(false);
@@ -300,9 +304,11 @@ export function MarkdownEditor({
       {tab === "write" ? (
         <div className="p-2">
           <Textarea
+            id={id}
             ref={textareaRef}
             rows={rows}
             value={value}
+            aria-invalid={ariaInvalid}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
             required={required}

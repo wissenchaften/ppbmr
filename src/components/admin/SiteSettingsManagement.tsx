@@ -3,8 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, ExternalLink, MessageSquare, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { buildSecretariatWaUrl, normalizeWhatsappDigits } from "@/lib/admin-helpers";
+import { buildSecretariatWaUrl } from "@/lib/admin-helpers";
+import { SiteSettingWhatsappSchema } from "@/lib/schemas/admin";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/AdminLayoutPrimitives";
@@ -12,6 +15,7 @@ import { AdminErrorState, AdminLoadingState } from "@/components/admin/AdminLayo
 export function SiteSettingsManagement() {
   const qc = useQueryClient();
   const [waNumber, setWaNumber] = useState("");
+  const [waError, setWaError] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
 
   const {
@@ -37,12 +41,15 @@ export function SiteSettingsManagement() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const digits = normalizeWhatsappDigits(waNumber);
-    if (!digits || digits.length < 8) {
-      toast.error("Masukkan nomor WhatsApp Sekretariat yang valid.");
+    const validation = parseWithSchema(SiteSettingWhatsappSchema, waNumber);
+    if (!validation.ok) {
+      setWaError(validation.message);
+      toast.error(validation.message);
       return;
     }
 
+    setWaError(undefined);
+    const digits = validation.data;
     setIsSaving(true);
     const { error } = await supabase.from("site_settings").upsert({
       key: "secretariat_whatsapp",
@@ -103,10 +110,15 @@ export function SiteSettingsManagement() {
             <Input
               id="secretariat-wa-input"
               value={waNumber}
-              onChange={(e) => setWaNumber(e.target.value)}
+              aria-invalid={Boolean(waError)}
+              onChange={(e) => {
+                setWaError(undefined);
+                setWaNumber(e.target.value);
+              }}
               placeholder="Contoh: 081234567890 atau 6281234567890"
               className="font-mono text-sm h-11 sm:h-10"
             />
+            <FieldError message={waError} className="mt-0" />
             <p className="text-[11px] text-muted-foreground">
               Format otomatis dinormalisasi menjadi kode negara 62 saat disimpan.
             </p>

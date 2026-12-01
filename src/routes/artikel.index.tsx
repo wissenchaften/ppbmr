@@ -4,20 +4,13 @@ import { useState, useEffect } from "react";
 import { Lock, Search, X, Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { ArticlesSearchSchema } from "@/lib/schemas/routes";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-interface ArticleSearchParams {
-  q?: string | undefined;
-  category?: string | undefined;
-}
-
 export const Route = createFileRoute("/artikel/")({
-  validateSearch: (search: Record<string, unknown>): ArticleSearchParams => ({
-    q: typeof search["q"] === "string" ? (search["q"] as string) : undefined,
-    category: typeof search["category"] === "string" ? (search["category"] as string) : undefined,
-  }),
+  validateSearch: ArticlesSearchSchema,
   head: () => ({
     meta: [
       { title: "Artikel Bengkel — PPBMR Malang Raya" },

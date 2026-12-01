@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Check, ChevronsUpDown, Search, UserCheck, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ADMIN_PAGE_SIZE, paginateItems } from "@/lib/admin-helpers";
+import { AssignWorkshopOwnerRpcSchema } from "@/lib/schemas/admin";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,11 +127,17 @@ export function WorkshopOwners() {
   );
 
   async function executeAssign(workshopId: string, targetEmail: string) {
-    setSavingId(workshopId);
-    const { error } = await supabase.rpc("assign_workshop_owner", {
+    const validation = parseWithSchema(AssignWorkshopOwnerRpcSchema, {
       _workshop_id: workshopId,
-      _email: targetEmail.trim(),
+      _email: targetEmail,
     });
+    if (!validation.ok) {
+      toast.error(validation.message);
+      return;
+    }
+
+    setSavingId(workshopId);
+    const { error } = await supabase.rpc("assign_workshop_owner", validation.data);
     setSavingId(null);
 
     if (error) {

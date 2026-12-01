@@ -18,13 +18,15 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   ADMIN_PAGE_SIZE,
   ARTICLE_STATUS_CONFIG,
-  buildModerationUpdatePayload,
   paginateItems,
   slugifyText,
   type AdminArticlesSub,
 } from "@/lib/admin-helpers";
 import { deleteArticleCover } from "@/lib/storage";
+import { ArticleCategorySchema, ArticleModerationSchema } from "@/lib/schemas/article";
+import { parseWithSchema } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
@@ -192,14 +194,19 @@ function ArticleTableList({ mode }: { mode: "review" | "all" }) {
 
   async function confirmUnpublish() {
     if (!articleToUnpublish) return;
+    const validation = parseWithSchema(ArticleModerationSchema, {
+      status: "pending",
+      admin_note: articleToUnpublish.admin_note ?? "",
+    });
+    if (!validation.ok) {
+      toast.error(validation.message);
+      return;
+    }
+
     setIsUnpublishing(true);
-    const payload = buildModerationUpdatePayload(
-      { status: "pending" },
-      articleToUnpublish.admin_note ?? undefined,
-    );
     const { error } = await supabase
       .from("articles")
-      .update(payload)
+      .update(validation.data)
       .eq("id", articleToUnpublish.id);
     setIsUnpublishing(false);
 
@@ -732,6 +739,7 @@ function CategoryManager() {
   }, [articleCategoryLinks]);
 
   const [name, setName] = useState("");
+  const [addError, setAddError] = useState<string | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingCategory, setEditingCategory] = useState<{
     id: string;
@@ -739,6 +747,7 @@ function CategoryManager() {
     slug: string;
     sort_order: string;
   } | null>(null);
+  const [editErrors, setEditErrors] = useState<Record<string, string | undefined>>({});
   const [isUpdating, setIsUpdating] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<{
     id: string;
@@ -749,21 +758,21 @@ function CategoryManager() {
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    const slug = slugifyText(cleanName);
-    if (!slug) {
-      toast.error("Nama kategori tidak valid.");
+    const maxOrder = categories.reduce((max, c) => Math.max(max, c.sort_order), 0);
+    const validation = parseWithSchema(ArticleCategorySchema, {
+      name,
+      slug: slugifyText(name),
+      sort_order: maxOrder + 1,
+    });
+    if (!validation.ok) {
+      setAddError(validation.message);
+      toast.error(validation.message);
       return;
     }
 
+    setAddError(undefined);
     setIsSubmitting(true);
-    const maxOrder = categories.reduce((max, c) => Math.max(max, c.sort_order), 0);
-    const { error } = await supabase.from("article_categories").insert({
-      name: cleanName,
-      slug,
-      sort_order: maxOrder + 1,
-    });
+    const { error } = await supabase.from("article_categories").insert(validation.data);
     setIsSubmitting(false);
 
     if (error) {
@@ -771,7 +780,7 @@ function CategoryManager() {
       return;
     }
 
-    toast.success(`Kategori "${cleanName}" berhasil ditambahkan.`);
+    toast.success(`Kategori "${validation.data.name}" berhasil ditambahkan.`);
     setName("");
     qc.invalidateQueries({ queryKey: ["admin-article-categories"] });
     qc.invalidateQueries({ queryKey: ["article-categories"] });
@@ -781,23 +790,24 @@ function CategoryManager() {
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editingCategory) return;
-    const cleanName = editingCategory.name.trim();
-    const cleanSlug = slugifyText(editingCategory.slug || cleanName);
-    const order = Number(editingCategory.sort_order);
-
-    if (!cleanName || !cleanSlug) {
-      toast.error("Nama dan slug kategori wajib diisi.");
+    const validation = parseWithSchema(ArticleCategorySchema, {
+      name: editingCategory.name,
+      slug: editingCategory.slug.trim()
+        ? editingCategory.slug.trim()
+        : slugifyText(editingCategory.name),
+      sort_order: editingCategory.sort_order,
+    });
+    if (!validation.ok) {
+      setEditErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
-    if (!Number.isInteger(order)) {
-      toast.error("Urutan tampil harus berupa bilangan bulat.");
-      return;
-    }
 
+    setEditErrors({});
     setIsUpdating(true);
     const { error } = await supabase
       .from("article_categories")
-      .update({ name: cleanName, slug: cleanSlug, sort_order: order })
+      .update(validation.data)
       .eq("id", editingCategory.id);
     setIsUpdating(false);
 
@@ -806,7 +816,7 @@ function CategoryManager() {
       return;
     }
 
-    toast.success(`Kategori "${cleanName}" berhasil diperbarui.`);
+    toast.success(`Kategori "${validation.data.name}" berhasil diperbarui.`);
     setEditingCategory(null);
     qc.invalidateQueries({ queryKey: ["admin-article-categories"] });
     qc.invalidateQueries({ queryKey: ["article-categories"] });
@@ -838,6 +848,7 @@ function CategoryManager() {
   return (
     <div className="space-y-6">
       <form
+        noValidate
         onSubmit={handleAdd}
         className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
       >
@@ -858,10 +869,14 @@ function CategoryManager() {
               id="new-category-name"
               placeholder="Contoh: Perawatan Berkala, Sistem Pendingin..."
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
+              aria-invalid={Boolean(addError)}
+              onChange={(e) => {
+                setAddError(undefined);
+                setName(e.target.value);
+              }}
               className="h-11 sm:h-10 text-sm"
             />
+            <FieldError message={addError} />
           </div>
           <Button
             type="submit"
@@ -940,14 +955,15 @@ function CategoryManager() {
                       variant="ghost"
                       className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 p-0 text-muted-foreground hover:bg-primary/10 hover:text-primary"
                       aria-label={`Edit kategori ${c.name}`}
-                      onClick={() =>
+                      onClick={() => {
+                        setEditErrors({});
                         setEditingCategory({
                           id: c.id,
                           name: c.name,
                           slug: c.slug,
                           sort_order: String(c.sort_order),
-                        })
-                      }
+                        });
+                      }}
                     >
                       <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
@@ -975,19 +991,21 @@ function CategoryManager() {
             <DialogTitle className="text-lg font-black">Edit Kategori Artikel</DialogTitle>
           </DialogHeader>
           {editingCategory && (
-            <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
+            <form noValidate onSubmit={handleSaveEdit} className="space-y-4 pt-2">
               <div className="space-y-1.5">
                 <Label htmlFor="edit-cat-name" className="text-xs font-bold">
                   Nama Kategori
                 </Label>
                 <Input
                   id="edit-cat-name"
-                  required
                   value={editingCategory.name}
-                  onChange={(e) =>
-                    setEditingCategory((prev) => (prev ? { ...prev, name: e.target.value } : null))
-                  }
+                  aria-invalid={Boolean(editErrors["name"])}
+                  onChange={(e) => {
+                    setEditErrors((prev) => ({ ...prev, name: undefined }));
+                    setEditingCategory((prev) => (prev ? { ...prev, name: e.target.value } : null));
+                  }}
                 />
+                <FieldError message={editErrors["name"]} className="mt-0" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="edit-cat-slug" className="text-xs font-bold">
@@ -995,13 +1013,15 @@ function CategoryManager() {
                 </Label>
                 <Input
                   id="edit-cat-slug"
-                  required
                   value={editingCategory.slug}
-                  onChange={(e) =>
-                    setEditingCategory((prev) => (prev ? { ...prev, slug: e.target.value } : null))
-                  }
+                  aria-invalid={Boolean(editErrors["slug"])}
+                  onChange={(e) => {
+                    setEditErrors((prev) => ({ ...prev, slug: undefined }));
+                    setEditingCategory((prev) => (prev ? { ...prev, slug: e.target.value } : null));
+                  }}
                   className="font-mono text-xs"
                 />
+                <FieldError message={editErrors["slug"]} className="mt-0" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="edit-cat-order" className="text-xs font-bold">
@@ -1009,15 +1029,17 @@ function CategoryManager() {
                 </Label>
                 <Input
                   id="edit-cat-order"
-                  required
                   type="number"
                   value={editingCategory.sort_order}
-                  onChange={(e) =>
+                  aria-invalid={Boolean(editErrors["sort_order"])}
+                  onChange={(e) => {
+                    setEditErrors((prev) => ({ ...prev, sort_order: undefined }));
                     setEditingCategory((prev) =>
                       prev ? { ...prev, sort_order: e.target.value } : null,
-                    )
-                  }
+                    );
+                  }}
                 />
+                <FieldError message={editErrors["sort_order"]} className="mt-0" />
               </div>
               <div className="flex justify-end gap-2 border-t border-border pt-3">
                 <Button type="button" variant="outline" onClick={() => setEditingCategory(null)}>

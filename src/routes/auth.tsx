@@ -3,7 +3,16 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import {
+  ForgotPasswordSchema,
+  LoginSchema,
+  RegisterSchema,
+  ResetPasswordSchema,
+} from "@/lib/schemas/auth";
+import { parseWithSchema } from "@/lib/schemas/common";
+import { AuthSearchSchema } from "@/lib/schemas/routes";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -11,18 +20,8 @@ const LOGO_PPBMR_URL = "/logo-ppbmr.webp";
 
 type AuthMode = "in" | "up" | "forgot" | "reset";
 
-interface AuthSearchParams {
-  mode?: AuthMode | undefined;
-}
-
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): AuthSearchParams => {
-    const raw = search["mode"];
-    if (raw === "up" || raw === "forgot" || raw === "reset" || raw === "in") {
-      return { mode: raw };
-    }
-    return {};
-  },
+  validateSearch: AuthSearchSchema,
   head: () => ({
     meta: [
       { title: "Masuk — PPBMR" },
@@ -43,11 +42,13 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (searchMode) {
       setMode(searchMode);
+      setFieldErrors({});
     }
   }, [searchMode]);
 
@@ -68,22 +69,47 @@ function AuthPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
 
     if (mode === "in") {
-      const loginEmail = email.trim().toLowerCase();
-      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
+      const validation = parseWithSchema(LoginSchema, { email, password });
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
+        toast.error(validation.message);
+        return;
+      }
+      setFieldErrors({});
+      setBusy(true);
+      const { error } = await supabase.auth.signInWithPassword(validation.data);
       if (error) toast.error(error.message);
     } else if (mode === "up") {
+      const validation = parseWithSchema(RegisterSchema, { name, email, password });
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
+        toast.error(validation.message);
+        return;
+      }
+      setFieldErrors({});
+      setBusy(true);
       const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: window.location.origin, data: { full_name: name } },
+        email: validation.data.email,
+        password: validation.data.password,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: { full_name: validation.data.name },
+        },
       });
       if (error) toast.error(error.message);
       else toast.success("Cek email Anda untuk konfirmasi akun.");
     } else if (mode === "forgot") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const validation = parseWithSchema(ForgotPasswordSchema, { email });
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
+        toast.error(validation.message);
+        return;
+      }
+      setFieldErrors({});
+      setBusy(true);
+      const { error } = await supabase.auth.resetPasswordForEmail(validation.data.email, {
         redirectTo: `${window.location.origin}/auth?mode=reset`,
       });
       if (error) toast.error(error.message);
@@ -92,12 +118,15 @@ function AuthPage() {
         setMode("in");
       }
     } else if (mode === "reset") {
-      if (password !== confirmPassword) {
-        toast.error("Konfirmasi kata sandi tidak cocok.");
-        setBusy(false);
+      const validation = parseWithSchema(ResetPasswordSchema, { password, confirmPassword });
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
+        toast.error(validation.message);
         return;
       }
-      const { error } = await supabase.auth.updateUser({ password });
+      setFieldErrors({});
+      setBusy(true);
+      const { error } = await supabase.auth.updateUser({ password: validation.data.password });
       if (error) toast.error(error.message);
       else {
         toast.success("Kata sandi berhasil diperbarui!");
@@ -154,35 +183,58 @@ function AuthPage() {
         <h1 className="mt-4 text-center text-2xl font-black text-primary">{heading}</h1>
         <p className="mt-1 text-center text-sm text-muted-foreground">{subtitle}</p>
 
-        <form onSubmit={submit} className="mt-6 space-y-4">
+        <form noValidate onSubmit={submit} className="mt-6 space-y-4">
           {mode === "up" && (
             <div>
-              <Label>Nama</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+              <Label htmlFor="auth-name" className="mb-1.5 block">
+                Nama
+              </Label>
+              <Input
+                id="auth-name"
+                value={name}
+                aria-invalid={Boolean(fieldErrors["name"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  setName(e.target.value);
+                }}
+              />
+              <FieldError message={fieldErrors["name"]} />
             </div>
           )}
 
           {(mode === "in" || mode === "up" || mode === "forgot") && (
             <div>
-              <Label>Email</Label>
+              <Label htmlFor="auth-email" className="mb-1.5 block">
+                Email
+              </Label>
               <Input
+                id="auth-email"
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                aria-invalid={Boolean(fieldErrors["email"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  setEmail(e.target.value);
+                }}
               />
+              <FieldError message={fieldErrors["email"]} />
             </div>
           )}
 
           {(mode === "in" || mode === "up" || mode === "reset") && (
             <div>
-              <div className="flex items-center justify-between">
-                <Label>{mode === "reset" ? "Kata sandi baru" : "Kata sandi"}</Label>
+              <div className="flex items-center justify-between mb-1.5">
+                <Label htmlFor="auth-password">
+                  {mode === "reset" ? "Kata sandi baru" : "Kata sandi"}
+                </Label>
                 {mode === "in" && (
                   <button
                     type="button"
-                    onClick={() => setMode("forgot")}
+                    onClick={() => {
+                      setFieldErrors({});
+                      setMode("forgot");
+                    }}
                     className="text-xs font-semibold text-primary hover:underline"
                   >
                     Lupa kata sandi?
@@ -190,25 +242,35 @@ function AuthPage() {
                 )}
               </div>
               <Input
+                id="auth-password"
                 type="password"
-                minLength={6}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                aria-invalid={Boolean(fieldErrors["password"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  setPassword(e.target.value);
+                }}
               />
+              <FieldError message={fieldErrors["password"]} />
             </div>
           )}
 
           {mode === "reset" && (
             <div>
-              <Label>Konfirmasi kata sandi baru</Label>
+              <Label htmlFor="auth-confirm-password" className="mb-1.5 block">
+                Konfirmasi kata sandi baru
+              </Label>
               <Input
+                id="auth-confirm-password"
                 type="password"
-                minLength={6}
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
+                aria-invalid={Boolean(fieldErrors["confirmPassword"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                  setConfirmPassword(e.target.value);
+                }}
               />
+              <FieldError message={fieldErrors["confirmPassword"]} />
             </div>
           )}
 
@@ -240,7 +302,10 @@ function AuthPage() {
             <button
               type="button"
               className="w-full text-sm text-primary"
-              onClick={() => setMode(mode === "in" ? "up" : "in")}
+              onClick={() => {
+                setFieldErrors({});
+                setMode(mode === "in" ? "up" : "in");
+              }}
             >
               {mode === "in" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
             </button>
@@ -249,7 +314,10 @@ function AuthPage() {
             <button
               type="button"
               className="w-full text-sm text-primary"
-              onClick={() => setMode("in")}
+              onClick={() => {
+                setFieldErrors({});
+                setMode("in");
+              }}
             >
               Kembali ke halaman Masuk
             </button>

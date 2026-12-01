@@ -8,7 +8,9 @@ import { resolveMapsLink } from "@/lib/autofill.functions";
 import { parseMapsLink } from "@/lib/maps";
 import { executeResolveMaps, ResolveMapsInputSchema } from "@/lib/schemas/autofill";
 import { parseWithSchema } from "@/lib/schemas/common";
+import { WorkshopApplicationSchema } from "@/lib/schemas/workshop";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +27,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
   const [mapsUrl, setMapsUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [mapsUrlError, setMapsUrlError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [resolving, setResolving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,12 +57,15 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
 
     const validation = parseWithSchema(ResolveMapsInputSchema, { mapsUrl: raw });
     if (!validation.ok) {
-      setMapsUrlError(validation.fieldErrors["mapsUrl"] ?? validation.message);
+      setFieldErrors((prev) => ({
+        ...prev,
+        maps_url: validation.fieldErrors["mapsUrl"] ?? validation.message,
+      }));
       toast.error(validation.message);
       return;
     }
 
-    setMapsUrlError(null);
+    setFieldErrors((prev) => ({ ...prev, maps_url: undefined }));
     const localPt = parseMapsLink(validation.data.mapsUrl);
     if (localPt) {
       setCoords(localPt);
@@ -76,7 +81,10 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
     setResolving(false);
 
     if (!result.ok) {
-      setMapsUrlError(result.fieldErrors["mapsUrl"] ?? result.message);
+      setFieldErrors((prev) => ({
+        ...prev,
+        maps_url: result.fieldErrors["mapsUrl"] ?? result.message,
+      }));
       toast.error(result.message);
       return;
     }
@@ -92,23 +100,28 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
 
   async function submitApplication(e: React.FormEvent) {
     e.preventDefault();
-    if (!workshopName.trim() || !address.trim()) {
-      toast.error("Nama bengkel dan alamat wajib diisi.");
+    const pt = coords ?? (mapsUrl.trim() ? parseMapsLink(mapsUrl.trim()) : null);
+    const validation = parseWithSchema(WorkshopApplicationSchema, {
+      workshop_name: workshopName,
+      area,
+      address,
+      phone,
+      maps_url: mapsUrl,
+      lat: pt?.lat ?? null,
+      lng: pt?.lng ?? null,
+      notes,
+    });
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
-    const pt = coords ?? (mapsUrl.trim() ? parseMapsLink(mapsUrl.trim()) : null);
     const { error } = await supabase.from("workshop_applications").insert({
       applicant_id: uid,
-      workshop_name: workshopName.trim(),
-      area,
-      address: address.trim(),
-      phone: phone.trim() || null,
-      maps_url: mapsUrl.trim() || null,
-      lat: pt?.lat ?? null,
-      lng: pt?.lng ?? null,
-      notes: notes.trim() || null,
+      ...validation.data,
       status: "pending",
     });
     setSubmitting(false);
@@ -125,6 +138,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
     setMapsUrl("");
     setNotes("");
     setCoords(null);
+    setFieldErrors({});
     qc.invalidateQueries({ queryKey: ["my-workshop-applications", uid] });
   }
 
@@ -207,6 +221,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
 
       {!hasPending && (
         <form
+          noValidate
           onSubmit={submitApplication}
           className="rounded-2xl border border-border bg-card p-4 sm:p-8 space-y-4"
         >
@@ -227,12 +242,16 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
               </Label>
               <Input
                 id="app-name"
-                required
                 value={workshopName}
-                onChange={(e) => setWorkshopName(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["workshop_name"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, workshop_name: undefined }));
+                  setWorkshopName(e.target.value);
+                }}
                 placeholder="Nama resmi bengkel Anda"
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors["workshop_name"]} />
             </div>
 
             <div>
@@ -242,7 +261,11 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
               <select
                 id="app-area"
                 value={area}
-                onChange={(e) => setArea(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["area"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, area: undefined }));
+                  setArea(e.target.value);
+                }}
                 className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {AREAS.map((a) => (
@@ -251,6 +274,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                   </option>
                 ))}
               </select>
+              <FieldError message={fieldErrors["area"]} />
             </div>
 
             <div className="sm:col-span-2">
@@ -259,12 +283,16 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
               </Label>
               <Input
                 id="app-address"
-                required
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["address"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                  setAddress(e.target.value);
+                }}
                 placeholder="Jl. ..."
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors["address"]} />
             </div>
 
             <div>
@@ -274,10 +302,15 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
               <Input
                 id="app-phone"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["phone"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                  setPhone(e.target.value);
+                }}
                 placeholder="0812..."
                 className="min-h-11"
               />
+              <FieldError message={fieldErrors["phone"]} />
             </div>
 
             <div className="space-y-1.5">
@@ -288,9 +321,9 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                 <Input
                   id="app-maps"
                   value={mapsUrl}
-                  aria-invalid={Boolean(mapsUrlError)}
+                  aria-invalid={Boolean(fieldErrors["maps_url"])}
                   onChange={(e) => {
-                    setMapsUrlError(null);
+                    setFieldErrors((prev) => ({ ...prev, maps_url: undefined }));
                     setMapsUrl(e.target.value);
                   }}
                   placeholder="https://maps.app.goo.gl/..."
@@ -306,11 +339,7 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                   {resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Cek Titik"}
                 </Button>
               </div>
-              {mapsUrlError && (
-                <p role="alert" className="text-xs font-medium text-destructive">
-                  {mapsUrlError}
-                </p>
-              )}
+              <FieldError message={fieldErrors["maps_url"]} className="mt-0" />
               {coords && (
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
                   Koordinat terdeteksi ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)})
@@ -326,9 +355,14 @@ export function WorkshopApplicationPanel({ uid, userEmail }: { uid: string; user
                 id="app-notes"
                 rows={2}
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["notes"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, notes: undefined }));
+                  setNotes(e.target.value);
+                }}
                 placeholder="Ceritakan singkat layanan utama atau status keanggotaan PPBMR Anda..."
               />
+              <FieldError message={fieldErrors["notes"]} />
             </div>
           </div>
 

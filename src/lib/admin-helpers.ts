@@ -1,16 +1,14 @@
-export const WORKSHOP_AREAS = [
-  "Kota Malang",
-  "Kabupaten Malang",
-  "Kota Batu",
-  "Mojokerto",
-  "Lamongan",
-  "Jombang",
-  "Blitar",
-  "Pasuruan",
-  "Sidoarjo",
-  "Tuban",
-  "Jawa Timur Lainnya",
-] as const;
+import { normalizeWhatsappDigits, WORKSHOP_AREAS } from "@/lib/schemas/common";
+import {
+  AdminSearchSchema,
+  type AdminArticlesSub,
+  type AdminReportsSub,
+  type AdminSearchParams,
+  type AdminTab,
+  type AdminWorkshopsSub,
+} from "@/lib/schemas/routes";
+
+export { normalizeWhatsappDigits, WORKSHOP_AREAS };
 
 export interface ModerationPatch {
   status: "published" | "rejected" | "pending";
@@ -47,18 +45,6 @@ export function slugifyText(text: string): string {
     .replace(/[^\w\s-]/g, "")
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-/**
- * Normalizes an Indonesian phone/WhatsApp input into international digits (62...).
- */
-export function normalizeWhatsappDigits(raw: string | null | undefined): string {
-  if (!raw) return "";
-  const digits = raw.trim().replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("62")) return digits;
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  return digits;
 }
 
 /**
@@ -293,38 +279,8 @@ export function paginateItems<T>(
   };
 }
 
-export type AdminTab = "overview" | "articles" | "workshops" | "users" | "reports";
-export type AdminArticlesSub = "review" | "all" | "categories";
-export type AdminWorkshopsSub = "directory" | "applications" | "owners";
-export type AdminReportsSub = "analytics" | "audit" | "settings";
-
-export interface AdminSearchParams {
-  tab?: AdminTab;
-  sub?: string;
-}
+export type { AdminTab, AdminArticlesSub, AdminWorkshopsSub, AdminReportsSub, AdminSearchParams };
 
 export function parseAdminSearch(search: Record<string, unknown>): AdminSearchParams {
-  const rawTab = typeof search["tab"] === "string" ? search["tab"] : "";
-  const rawSub = typeof search["sub"] === "string" ? search["sub"] : "";
-
-  switch (rawTab) {
-    case "articles": {
-      const sub: AdminArticlesSub = rawSub === "all" || rawSub === "categories" ? rawSub : "review";
-      return { tab: "articles", sub };
-    }
-    case "workshops": {
-      const sub: AdminWorkshopsSub =
-        rawSub === "applications" || rawSub === "owners" ? rawSub : "directory";
-      return { tab: "workshops", sub };
-    }
-    case "users":
-      return { tab: "users" };
-    case "reports": {
-      const sub: AdminReportsSub =
-        rawSub === "audit" || rawSub === "settings" ? rawSub : "analytics";
-      return { tab: "reports", sub };
-    }
-    default:
-      return { tab: "overview" };
-  }
+  return AdminSearchSchema.parse(search);
 }

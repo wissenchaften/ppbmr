@@ -5,27 +5,15 @@ import {
   LatitudeSchema,
   LongitudeSchema,
   SafeHttpUrlSchema,
+  WORKSHOP_LIMITS,
   extractErrorMessage,
+  normalizeWebsiteCandidate,
   parseWithSchema,
   type ValidationResult,
 } from "@/lib/schemas/common";
 import { isSafeExternalHttpUrl } from "@/lib/url-safety";
 
-export const AUTOFILL_LIMITS = {
-  nameMax: 120,
-  addressMax: 300,
-  phoneMax: 30,
-  hoursMax: 200,
-  listMaxItems: 25,
-  listItemMaxLen: 60,
-  organizationProfileMax: 2000,
-  descriptionMax: 500,
-  profileArticleMax: 10000,
-  promoTitleMax: 100,
-  promoTextMax: 500,
-  websiteMax: 500,
-  placeMetadataMax: 200,
-} as const;
+export const AUTOFILL_LIMITS = WORKSHOP_LIMITS;
 
 const OptionalAutofillWebsiteSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
@@ -136,15 +124,7 @@ export type AutofillOutput = z.infer<typeof AutofillOutputSchema>;
  * no URI scheme is present (including schemeless `host:port`), while preserving
  * explicit schemes so unsafe ones fail validation.
  */
-export function normalizeAutofillWebsiteInput(raw: string): string | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const isSchemelessHostPort = /^[a-zA-Z0-9.-]+:\d+(?:[/?#]|$)/.test(trimmed);
-  if (!isSchemelessHostPort && /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) {
-    return trimmed;
-  }
-  return `https://${trimmed}`;
-}
+export const normalizeAutofillWebsiteInput = normalizeWebsiteCandidate;
 
 /**
  * Validates a Google Maps link and runs the server resolution callback, returning a

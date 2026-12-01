@@ -1,6 +1,31 @@
 import { z } from "zod";
-import { normalizeWhatsappDigits, WORKSHOP_AREAS } from "@/lib/admin-helpers";
 import { isAllowedGoogleMapsUrl, isSafeExternalHttpUrl } from "@/lib/url-safety";
+
+export const WORKSHOP_AREAS = [
+  "Kota Malang",
+  "Kabupaten Malang",
+  "Kota Batu",
+  "Mojokerto",
+  "Lamongan",
+  "Jombang",
+  "Blitar",
+  "Pasuruan",
+  "Sidoarjo",
+  "Tuban",
+  "Jawa Timur Lainnya",
+] as const;
+
+/**
+ * Normalizes an Indonesian phone/WhatsApp input into international digits (62...).
+ */
+export function normalizeWhatsappDigits(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const digits = raw.trim().replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) return digits;
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  return digits;
+}
 
 export type ValidationResult<T> =
   { ok: true; data: T } | { ok: false; message: string; fieldErrors: Record<string, string> };
@@ -28,6 +53,39 @@ export function parseWithSchema<TSchema extends z.ZodTypeAny>(
 
   const firstMessage = parsed.error.issues[0]?.message ?? "Data tidak valid.";
   return { ok: false, message: firstMessage, fieldErrors };
+}
+
+/**
+ * Looks up a field error by exact key or first nested element error (e.g. `services.0`).
+ */
+export function getFieldError(
+  fieldErrors: Record<string, string | undefined> | undefined,
+  key: string,
+): string | undefined {
+  if (!fieldErrors) return undefined;
+  if (fieldErrors[key]) return fieldErrors[key];
+  const prefix = `${key}.`;
+  for (const [errKey, errMsg] of Object.entries(fieldErrors)) {
+    if (errKey.startsWith(prefix) && errMsg) return errMsg;
+  }
+  return undefined;
+}
+
+/**
+ * Clears an error for `key` as well as any nested element keys (`key.*`).
+ */
+export function clearFieldErrorKey(
+  prev: Record<string, string | undefined>,
+  key: string,
+): Record<string, string | undefined> {
+  const prefix = `${key}.`;
+  const next: Record<string, string | undefined> = { ...prev, [key]: undefined };
+  for (const existingKey of Object.keys(next)) {
+    if (existingKey.startsWith(prefix)) {
+      next[existingKey] = undefined;
+    }
+  }
+  return next;
 }
 
 /**
@@ -160,6 +218,82 @@ export const CoordinatePairSchema = z.object({
 export const WorkshopAreaSchema = z.enum(WORKSHOP_AREAS, {
   errorMap: () => ({ message: "Wilayah bengkel tidak termasuk daftar resmi direktori." }),
 });
+
+export const WORKSHOP_LIMITS = {
+  nameMin: 2,
+  nameMax: 120,
+  addressMin: 5,
+  addressMax: 300,
+  phoneMax: 30,
+  hoursMax: 200,
+  descriptionMax: 500,
+  organizationProfileMax: 2000,
+  profileArticleMax: 10000,
+  notesMax: 500,
+  promoTitleMin: 2,
+  promoTitleMax: 100,
+  promoTextMax: 500,
+  websiteMax: 500,
+  placeMetadataMax: 200,
+  listMaxItems: 25,
+  listItemMaxLen: 60,
+} as const;
+
+const SCHEME_PREFIX_RE = /^[a-zA-Z][a-zA-Z\d+.-]*:/;
+
+/**
+ * Prepends `https://` to schemeless website inputs (including `host:port`),
+ * while preserving explicit schemes so unsafe ones fail URL validation.
+ */
+export function normalizeWebsiteCandidate(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const isSchemelessHostPort = /^[a-zA-Z0-9.-]+:\d+(?:[/?#]|$)/.test(trimmed);
+  if (!isSchemelessHostPort && SCHEME_PREFIX_RE.test(trimmed)) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+}
+
+/**
+ * Wraps a string schema so blank strings normalize to `null` and non-empty
+ * strings are validated with the inner schema using a single error message.
+ */
+export function optionalFromSchema<TSchema extends z.ZodType<string>>(
+  schema: TSchema,
+  fallbackMessage: string,
+) {
+  return z.string().transform((raw, ctx) => {
+    if (!raw.trim()) return null;
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: parsed.error.issues[0]?.message ?? fallbackMessage,
+      });
+      return z.NEVER;
+    }
+    return parsed.data;
+  });
+}
+
+/**
+ * Parses a numeric value from either a `number` or trimmed `string` form input.
+ */
+export function numberFromInput(inner: z.ZodNumber, emptyMessage: string) {
+  return z.preprocess(
+    (val) => {
+      if (typeof val === "number") return val;
+      if (typeof val === "string") {
+        const trimmed = val.trim();
+        if (!trimmed) return Number.NaN;
+        return Number(trimmed);
+      }
+      return val;
+    },
+    inner.refine((n) => !Number.isNaN(n), emptyMessage),
+  );
+}
 
 export const SlugSchema = z
   .string()

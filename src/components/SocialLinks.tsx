@@ -7,6 +7,7 @@ import {
   FaGlobe,
 } from "react-icons/fa6";
 import type { IconType } from "react-icons";
+import { isSafeExternalHttpUrl } from "@/lib/url-safety";
 
 type Socials = {
   website?: string | null;
@@ -52,7 +53,10 @@ const ITEMS: { key: keyof Socials; label: string; Icon: IconType; className: str
 ];
 
 export function SocialLinks({ w }: { w: Socials }) {
-  const items = ITEMS.filter((i) => w[i.key]);
+  const items = ITEMS.filter((i) => {
+    const url = w[i.key];
+    return typeof url === "string" && isSafeExternalHttpUrl(url);
+  });
   if (items.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">

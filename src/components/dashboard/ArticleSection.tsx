@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { stripMarkdownExcerpt } from "@/lib/index-helpers";
+import { ArticleAuthorSubmitSchema } from "@/lib/schemas/article";
+import { clearFieldErrorKey, getFieldError, parseWithSchema } from "@/lib/schemas/common";
 import { deleteArticleCover } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ImageUploader } from "@/components/ImageUploader";
@@ -91,6 +94,7 @@ export function ArticleSection({
   const [tags, setTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
   const [cover, setCover] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isEditorDirty =
@@ -126,6 +130,7 @@ export function ArticleSection({
     setTags(a.tags ?? []);
     setContent(a.content);
     setCover(a.cover_url ?? "");
+    setFieldErrors({});
     onSubChange("write");
   }
 
@@ -136,6 +141,7 @@ export function ArticleSection({
     setTags([]);
     setContent("");
     setCover("");
+    setFieldErrors({});
     onSubChange("list");
   }
 
@@ -154,35 +160,31 @@ export function ArticleSection({
     setTags([]);
     setContent("");
     setCover("");
+    setFieldErrors({});
     onSubChange("write");
   }
 
   async function submitArticle(targetStatus: "draft" | "pending") {
-    if (!title.trim()) {
-      toast.error("Judul artikel tidak boleh kosong.");
-      return;
-    }
-    if (!categoryId) {
-      toast.error("Harap pilih Kategori Utama artikel.");
-      return;
-    }
-    if (!content.trim()) {
-      toast.error("Isi konten artikel tidak boleh kosong.");
+    const validation = parseWithSchema(ArticleAuthorSubmitSchema, {
+      title,
+      category_id: categoryId,
+      content,
+      tags,
+      cover_url: cover,
+      status: targetStatus,
+    });
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      toast.error(validation.message);
       return;
     }
 
+    setFieldErrors({});
     setIsSubmitting(true);
     if (editingArticle) {
       const { error } = await supabase
         .from("articles")
-        .update({
-          title: title.trim(),
-          category_id: categoryId,
-          tags,
-          content,
-          cover_url: cover || null,
-          status: targetStatus,
-        })
+        .update(validation.data)
         .eq("id", editingArticle.id);
 
       setIsSubmitting(false);
@@ -200,12 +202,7 @@ export function ArticleSection({
       const { error } = await supabase.from("articles").insert({
         workshop_id: workshop.id,
         author_id: uid,
-        title: title.trim(),
-        category_id: categoryId,
-        tags,
-        content,
-        cover_url: cover || null,
-        status: targetStatus,
+        ...validation.data,
       });
 
       setIsSubmitting(false);
@@ -503,6 +500,7 @@ export function ArticleSection({
 
       {sub === "write" && (
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void submitArticle("pending");
@@ -550,12 +548,16 @@ export function ArticleSection({
               </Label>
               <Input
                 id="art-title"
-                required
                 placeholder="Contoh: Tips Merawat Sistem AC Mobil Agar Tetap Dingin Maksimal"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                aria-invalid={Boolean(fieldErrors["title"])}
+                onChange={(e) => {
+                  setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                  setTitle(e.target.value);
+                }}
                 className="text-base min-h-11"
               />
+              <FieldError message={fieldErrors["title"]} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -566,8 +568,11 @@ export function ArticleSection({
                 <select
                   id="art-category"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  required
+                  aria-invalid={Boolean(fieldErrors["category_id"])}
+                  onChange={(e) => {
+                    setFieldErrors((prev) => ({ ...prev, category_id: undefined }));
+                    setCategoryId(e.target.value);
+                  }}
                   className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Pilih Kategori...</option>
@@ -577,13 +582,22 @@ export function ArticleSection({
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors["category_id"]} />
               </div>
 
               <div>
                 <Label className="mb-1.5 block text-xs font-bold">
                   Tags Terkait (Maksimal 10 tag)
                 </Label>
-                <TagInput value={tags} onChange={setTags} placeholder="Ketik tag, tekan Enter..." />
+                <TagInput
+                  value={tags}
+                  onChange={(next) => {
+                    setFieldErrors((prev) => clearFieldErrorKey(prev, "tags"));
+                    setTags(next);
+                  }}
+                  placeholder="Ketik tag, tekan Enter..."
+                />
+                <FieldError message={getFieldError(fieldErrors, "tags")} />
               </div>
             </div>
 
@@ -591,18 +605,33 @@ export function ArticleSection({
               <Label className="mb-1.5 block text-xs font-bold">
                 Gambar Sampul / Banner (Opsional)
               </Label>
-              <ImageUploader value={cover} onChange={setCover} userId={uid} />
+              <ImageUploader
+                value={cover}
+                onChange={(next) => {
+                  setFieldErrors((prev) => ({ ...prev, cover_url: undefined }));
+                  setCover(next);
+                }}
+                userId={uid}
+              />
+              <FieldError message={fieldErrors["cover_url"]} />
             </div>
 
             <div>
-              <Label className="mb-1.5 block text-xs font-bold">Isi Konten Artikel *</Label>
+              <Label htmlFor="art-content" className="mb-1.5 block text-xs font-bold">
+                Isi Konten Artikel *
+              </Label>
               <MarkdownEditor
+                id="art-content"
                 value={content}
-                onChange={setContent}
-                required
+                ariaInvalid={Boolean(fieldErrors["content"])}
+                onChange={(next) => {
+                  setFieldErrors((prev) => ({ ...prev, content: undefined }));
+                  setContent(next);
+                }}
                 rows={12}
                 placeholder="Tulis artikel lengkap menggunakan toolbar pemformatan di atas..."
               />
+              <FieldError message={fieldErrors["content"]} />
             </div>
           </div>
 

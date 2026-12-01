@@ -29,7 +29,9 @@ import {
   executeResolveMaps,
   normalizeAutofillWebsiteInput,
 } from "@/lib/schemas/autofill";
-import { extractErrorMessage, parseWithSchema } from "@/lib/schemas/common";
+import { clearFieldErrorKey, extractErrorMessage, parseWithSchema } from "@/lib/schemas/common";
+import { DashboardSearchSchema } from "@/lib/schemas/routes";
+import { OptionalGoogleMapsUrlSchema, WorkshopProfileUpdateSchema } from "@/lib/schemas/workshop";
 import { Button } from "@/components/ui/button";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import {
@@ -43,14 +45,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   PROFILE_SECTIONS,
-  cleanPhoneToWhatsapp,
   getProfileCompletion,
   isWorkshopFormDirty,
-  normalizeFacebook,
-  normalizeInstagram,
-  normalizeTikTok,
-  normalizeWebsite,
-  normalizeYouTube,
   workshopToFormState,
   type DashboardSection,
   type ProfileSection,
@@ -62,45 +58,8 @@ import { ArticleSection } from "@/components/dashboard/ArticleSection";
 import { AccountPasswordSection } from "@/components/dashboard/AccountPasswordSection";
 import { WorkshopApplicationPanel } from "@/components/dashboard/WorkshopApplicationPanel";
 
-const VALID_SECTIONS: readonly DashboardSection[] = [
-  "overview",
-  "identity",
-  "services",
-  "promo",
-  "story",
-  "articles",
-  "account",
-];
-
-interface DashboardSearchParams {
-  section?: DashboardSection | undefined;
-  tab?: "profile" | "articles" | undefined;
-  sub?: "list" | "write" | undefined;
-}
-
 export const Route = createFileRoute("/dashboard")({
-  validateSearch: (search: Record<string, unknown>): DashboardSearchParams => {
-    const rawSection = search["section"];
-    let section: DashboardSection | undefined;
-    if (
-      typeof rawSection === "string" &&
-      (VALID_SECTIONS as readonly string[]).includes(rawSection)
-    ) {
-      section = rawSection as DashboardSection;
-    } else if (search["tab"] === "articles") {
-      section = "articles";
-    } else if (search["tab"] === "profile") {
-      section = "identity";
-    } else {
-      section = "overview";
-    }
-
-    return {
-      section,
-      tab: search["tab"] === "articles" ? "articles" : undefined,
-      sub: search["sub"] === "write" ? "write" : undefined,
-    };
-  },
+  validateSearch: DashboardSearchSchema,
   head: () => ({
     meta: [
       { title: "Bengkel Saya | PPBMR" },
@@ -195,10 +154,9 @@ function Dashboard() {
   const [detectedBusinessName, setDetectedBusinessName] = useState<string | null>(null);
   const [resolvingMaps, setResolvingMaps] = useState(false);
   const [fillingAi, setFillingAi] = useState(false);
-  const [autofillFieldErrors, setAutofillFieldErrors] = useState<{
-    mapsUrl?: string | undefined;
-    website?: string | undefined;
-  }>({});
+  const [profileFieldErrors, setProfileFieldErrors] = useState<Record<string, string | undefined>>(
+    {},
+  );
 
   const [isArticleDirty, setIsArticleDirty] = useState(false);
   const [externalEditArticle, setExternalEditArticle] = useState<Tables<"articles"> | null>(null);
@@ -280,15 +238,16 @@ function Dashboard() {
       setResolvingMaps(false);
 
       if (!result.ok) {
-        setAutofillFieldErrors((prev) => ({
+        setProfileFieldErrors((prev) => ({
           ...prev,
           mapsUrl: result.fieldErrors["mapsUrl"] ?? result.message,
+          maps_url: result.fieldErrors["mapsUrl"] ?? result.message,
         }));
         toast.error(result.message);
         return;
       }
 
-      setAutofillFieldErrors((prev) => ({ ...prev, mapsUrl: undefined }));
+      setProfileFieldErrors((prev) => ({ ...prev, mapsUrl: undefined, maps_url: undefined }));
       const res = result.data;
       if (res.resolvedUrl) setResolvedUrl(res.resolvedUrl);
       if (res.placeName) {
@@ -318,15 +277,17 @@ function Dashboard() {
         website: normalizeAutofillWebsiteInput(form.website),
       });
       if (!validation.ok) {
-        setAutofillFieldErrors({
+        setProfileFieldErrors((prev) => ({
+          ...prev,
           mapsUrl: validation.fieldErrors["mapsUrl"],
+          maps_url: validation.fieldErrors["mapsUrl"],
           website: validation.fieldErrors["website"],
-        });
+        }));
         toast.error(validation.message);
         return;
       }
 
-      setAutofillFieldErrors({});
+      setProfileFieldErrors({});
       setFillingAi(true);
       try {
         const result = await runAutofill({ data: validation.data });
@@ -391,6 +352,7 @@ function Dashboard() {
     setIsPromoActive(Boolean(active.promo_title || active.promo_text));
     setResolvedUrl("");
     setDetectedBusinessName(null);
+    setProfileFieldErrors({});
     toast.info("Perubahan dikembalikan ke data tersimpan terakhir.");
   }, [active]);
 
@@ -401,6 +363,18 @@ function Dashboard() {
     let lng = active.lng;
 
     if (form.maps_url.trim()) {
+      const mapsPrecheck = parseWithSchema(OptionalGoogleMapsUrlSchema, form.maps_url);
+      if (!mapsPrecheck.ok) {
+        setProfileFieldErrors((prev) => ({
+          ...prev,
+          maps_url: mapsPrecheck.message,
+          mapsUrl: mapsPrecheck.message,
+        }));
+        toast.error(mapsPrecheck.message);
+        setIsSaving(false);
+        return false;
+      }
+
       let point = parseMapsLink(form.maps_url) ?? (resolvedUrl ? parseMapsLink(resolvedUrl) : null);
       if (!point && form.maps_url.trim() !== (active.maps_url ?? "").trim()) {
         try {
@@ -419,41 +393,33 @@ function Dashboard() {
         lat = point.lat;
         lng = point.lng;
       } else if (lat == null || lng == null) {
-        toast.error(
-          "Link peta belum memiliki titik koordinat. Tempel link Google Maps yang valid atau klik Cek Titik Lokasi.",
-        );
+        const msg =
+          "Link peta belum memiliki titik koordinat. Tempel link Google Maps yang valid atau klik Cek Titik Lokasi.";
+        setProfileFieldErrors((prev) => ({ ...prev, maps_url: msg, mapsUrl: msg }));
+        toast.error(msg);
         setIsSaving(false);
         return false;
       }
     }
 
-    const { error } = await supabase
-      .from("workshops")
-      .update({
-        name: form.name.trim() || active.name,
-        address: form.address.trim() || active.address,
-        area: form.area,
-        services: form.services.filter(Boolean),
-        maps_url: form.maps_url.trim() || null,
-        lat,
-        lng,
-        logo_url: form.logo_url || null,
-        organization_profile: form.organization_profile.trim() || null,
-        description: form.description.trim() || null,
-        benefits: form.benefits.filter(Boolean),
-        phone: form.phone.trim() || null,
-        hours: form.hours.trim() || null,
-        website: normalizeWebsite(form.website) || null,
-        instagram: normalizeInstagram(form.instagram) || null,
-        facebook: normalizeFacebook(form.facebook) || null,
-        youtube: normalizeYouTube(form.youtube) || null,
-        tiktok: normalizeTikTok(form.tiktok) || null,
-        whatsapp: cleanPhoneToWhatsapp(form.whatsapp) || null,
-        profile_article: form.profile_article.trim() || null,
-        promo_title: isPromoActive ? form.promo_title.trim() || null : null,
-        promo_text: isPromoActive ? form.promo_text.trim() || null : null,
-      })
-      .eq("id", active.id);
+    const validation = parseWithSchema(WorkshopProfileUpdateSchema, {
+      ...form,
+      lat,
+      lng,
+      isPromoActive,
+    });
+    if (!validation.ok) {
+      setProfileFieldErrors({
+        ...validation.fieldErrors,
+        mapsUrl: validation.fieldErrors["maps_url"],
+      });
+      toast.error(validation.message);
+      setIsSaving(false);
+      return false;
+    }
+
+    setProfileFieldErrors({});
+    const { error } = await supabase.from("workshops").update(validation.data).eq("id", active.id);
 
     setIsSaving(false);
     if (error) {
@@ -826,16 +792,28 @@ function Dashboard() {
                 form={form}
                 onChangeForm={setForm}
                 isPromoActive={isPromoActive}
-                onChangePromoActive={setIsPromoActive}
+                onChangePromoActive={(next) => {
+                  setIsPromoActive(next);
+                  setProfileFieldErrors((prev) => ({
+                    ...prev,
+                    promo_title: undefined,
+                    promo_text: undefined,
+                  }));
+                }}
                 isSaving={isSaving}
                 parsedPoint={parsedPoint}
                 resolvedUrl={resolvedUrl}
                 detectedBusinessName={detectedBusinessName}
                 resolvingMaps={resolvingMaps}
                 fillingAi={fillingAi}
-                fieldErrors={autofillFieldErrors}
+                fieldErrors={profileFieldErrors}
                 onClearFieldError={(field) =>
-                  setAutofillFieldErrors((prev) => ({ ...prev, [field]: undefined }))
+                  setProfileFieldErrors((prev) => {
+                    const cleared = clearFieldErrorKey(prev, field);
+                    if (field === "maps_url") cleared["mapsUrl"] = undefined;
+                    if (field === "mapsUrl") cleared["maps_url"] = undefined;
+                    return cleared;
+                  })
                 }
                 onResolveMaps={handleResolveMaps}
                 onAutofill={handleAutofill}
